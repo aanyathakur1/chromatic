@@ -1,0 +1,11 @@
+# Chromatic repository instructions
+
+- Read PROJECT.md before making architectural or feature changes. It holds the roadmap, algorithm definitions, scope, and acceptance criteria. Follow the approved architecture and current phase. Read DESIGN.md before changing the interface.
+- Keep the MVP browser-only. User photos, metadata, previews, and derived features stay on the device. Avoid upload endpoints, remote image optimization, external AI APIs, analytics, authentication, databases, and persistent storage. Keep dependencies minimal.
+- Preserve module boundaries. Domain algorithms accept plain values or typed arrays and avoid browser globals and React. Browser adapters handle decode, Canvas, and preview URLs. Workers coordinate CPU-heavy jobs. UI state owns photo IDs, the order, preferences, and slot locks.
+- Use strict TypeScript. Document units, rounding, bounds, weighting, and algorithm defaults near their definitions. Seed randomized algorithms and retain deterministic fixtures. Describe warmth as a cool–warm proxy, fit as a reference-based distance score, and grid optimization as a heuristic.
+- Preserve all photo IDs exactly once after a reorder. Treat locks as hard constraints and preserve every still-valid locked slot when editing the collection. Reject stale worker results after input changes. Release browser resources when their owners are removed.
+- Cap the reference collection at 24 photos. Use initial matching weights of 40% color similarity, 20% color distribution, and 10% each for brightness, saturation, contrast, and warmth. Support user customization when implementing matching.
+- Keep the interface photo-first and editorial. Give controls clear labels, visible focus, and keyboard access. Preserve the three-column contact sheet on narrow screens and place secondary controls below it when needed.
+- Verify changes through the normal workspace flow, plus focused fixtures for numeric and grid invariants when relevant. Run the available type, test, and build checks. Use the production static export for worker and local-only verification. Report checks you could not run.
+- Keep changes within the approved phase. Update PROJECT.md when an approved decision changes the algorithm, scope, or acceptance criteria.
