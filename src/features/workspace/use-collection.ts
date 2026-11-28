@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { DecodedPhoto } from "@/browser/sample-collections";
 import { decodePreview } from "@/browser/photo-preview";
 import { MAX_PHOTOS, validateFile } from "@/domain/collection";
 
@@ -16,6 +17,10 @@ export type Photo = {
   pixels: Uint8ClampedArray<ArrayBuffer>;
   result?: AnalysisResponse;
 };
+
+function makePhoto(decoded: DecodedPhoto): Photo {
+  return { ...decoded, id: crypto.randomUUID(), url: URL.createObjectURL(decoded.preview) };
+}
 
 export function useCollection(limit = MAX_PHOTOS, limitLabel = "Collection") {
   const photosRef = useRef<Photo[]>([]);
@@ -62,7 +67,7 @@ export function useCollection(limit = MAX_PHOTOS, limitLabel = "Collection") {
               skipped = files.length - index;
               break;
             }
-            const photo = { id: crypto.randomUUID(), file, width, height, pixels, preview, url: URL.createObjectURL(preview) };
+            const photo = makePhoto({ file, width, height, pixels, preview });
             updatePhotos([...photosRef.current, photo]);
           } catch (error) {
             issues.push(`${file.name} — ${error instanceof Error ? error.message : "Import failed."}`);
@@ -111,6 +116,16 @@ export function useCollection(limit = MAX_PHOTOS, limitLabel = "Collection") {
     setErrors([]);
   }, [updatePhotos]);
 
+  const membershipSnapshot = useCallback(() => batchRef.current ? null :
+    JSON.stringify(photosRef.current.map(({ id }) => id)), []);
+
+  const replaceWithDecoded = useCallback((decoded: DecodedPhoto[]) => {
+    const next = decoded.map(makePhoto);
+    for (const { url } of photosRef.current) URL.revokeObjectURL(url);
+    updatePhotos(next);
+    setErrors([]);
+  }, [updatePhotos]);
+
   const saveAnalysis = useCallback((result: AnalysisResponse) => {
     if (!photosRef.current.some(({ id }) => id === result.id)) return;
     updatePhotos(photosRef.current.map((photo) => photo.id === result.id ? { ...photo, result } : photo));
@@ -123,7 +138,7 @@ export function useCollection(limit = MAX_PHOTOS, limitLabel = "Collection") {
 
   return useMemo(() => ({
     restorePhotos: updatePhotos, photos, errors, progress, addFiles, removePhoto, receivePhoto,
-    transferPhoto, clearCollection, saveAnalysis, retryAnalysis,
+    transferPhoto, clearCollection, saveAnalysis, retryAnalysis, membershipSnapshot, replaceWithDecoded,
   }), [updatePhotos, photos, errors, progress, addFiles, removePhoto, receivePhoto, transferPhoto,
-    clearCollection, saveAnalysis, retryAnalysis]);
+    clearCollection, saveAnalysis, retryAnalysis, membershipSnapshot, replaceWithDecoded]);
 }

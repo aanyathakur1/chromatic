@@ -32,3 +32,9 @@ export function restoreComposeDisplay(saved?: Partial<ComposeDisplay>): ComposeD
     fit: saved?.fit === true,
   };
 }
+
+export function collectionPngName(name: string, subject: string) {
+  const slug = name.normalize("NFC").toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+  return `chromatic-${slug ? `${slug}-` : ""}${subject}.png`;
+}

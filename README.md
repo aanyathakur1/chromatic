@@ -28,6 +28,8 @@ npm test
 npm run build
 ```
 
+In **Analysis**, name the collection, inspect its generative Visual Fingerprint, and download an artwork PNG or an editorial poster. The interactive **Color Map** lets you inspect measured palette centers and switch between the whole collection and a single photograph. Choose **Sample collections** in Collection to load Afterglow, Blue Hour, or Chroma. Each uses six reference photos and three candidates. Studio asks for confirmation before replacing existing photographs. [Sample photography credits](public/samples/credits.html)
+
 The webpack production build bundles both the analysis and composition workers and writes static files to `out/`. Serve that folder with a static HTTP server.
 
 To run the Chromium integration test against the export, install Playwright Core into a temporary directory and use a local Chromium binary. Run the server and the test in separate terminals.
@@ -39,10 +41,10 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory out
 ```sh
 npm install --prefix /tmp/chromatic-browser --cache /tmp/chromatic-npm playwright-core
 PLAYWRIGHT_MODULE=/tmp/chromatic-browser/node_modules/playwright-core/index.mjs \
-  CHROMIUM_PATH=/usr/bin/chromium node --test tests/studio.browser.mjs
+  CHROMIUM_PATH=/usr/bin/chromium node --test tests/studio.browser.mjs tests/fingerprint.browser.mjs
 ```
 
-The Chromium suite covers Compose’s keyboard and drag interactions, locks, worker cancellation, side-by-side comparison, acceptance, undo, PNG export, preset and crop persistence, IndexedDB migration, and reopening. Set `STUDIO_SCREENSHOT_DIR` when running the Chromium test to capture the populated workspaces at desktop and phone sizes.
+The Chromium suite covers Compose’s keyboard and drag interactions, locks, worker cancellation, side-by-side comparison, acceptance, undo, PNG export, preset and crop persistence, IndexedDB migration, and reopening. Set `STUDIO_SCREENSHOT_DIR` when running the Chromium test to capture the populated workspaces and the three sample fingerprints at desktop and phone sizes. See [Phase 5B in PROJECT.md](PROJECT.md#phase-5b-visual-fingerprint) for the mathematical mappings, provenance, and verification.
 
 Run the profiling fixture against an export at `STUDIO_URL` with the same Playwright and Chromium settings.
 

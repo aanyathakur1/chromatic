@@ -1,0 +1,53 @@
+[
+  {
+    "name": "Afterglow",
+    "description": "Amber light, weathered stone and terracotta.",
+    "references": [
+      "afterglow/resort-beach-lagoon-maldives.jpg",
+      "afterglow/coastal-headlands-usa.jpg",
+      "afterglow/riverside-towers-reflected-usa.jpg",
+      "afterglow/moon-over-city-usa.jpg",
+      "afterglow/old-town-square-azerbaijan.jpg",
+      "afterglow/gamla-stan-stockholm-sweden.jpg"
+    ],
+    "candidates": [
+      "afterglow/fountain-plaza-los-angeles-usa.jpg",
+      "afterglow/mountain-village-valley-spain.jpg",
+      "afterglow/reservoir-dam-england.jpg"
+    ]
+  },
+  {
+    "name": "Blue Hour",
+    "description": "Cool skies, concrete and urban shadows.",
+    "references": [
+      "blue-hour/skyline-los-angeles-usa.jpg",
+      "blue-hour/long-island-skyline-usa.jpg",
+      "blue-hour/canary-wharf-towers-uk.jpg",
+      "blue-hour/blue-hour-old-town-south-korea.jpg",
+      "blue-hour/winter-church-and-harbor-sweden.jpg",
+      "blue-hour/frozen-hudson-new-york.jpg"
+    ],
+    "candidates": [
+      "blue-hour/old-fort-walls-puerto-rico.jpg",
+      "blue-hour/old-town-skyline-germany.jpg",
+      "blue-hour/evening-canal-scene-austria.jpg"
+    ]
+  },
+  {
+    "name": "Chroma",
+    "description": "Colorful facades and electric reflections.",
+    "references": [
+      "chroma/miami-beach-lifeguard-usa.jpg",
+      "chroma/lakeside-neon-dusk-denmark.jpg",
+      "chroma/colonial-waterfront-curacao.jpg",
+      "chroma/pond-reflection-gyeongju-korea.jpg",
+      "chroma/kuang-si-emerald-pools-laos.jpg",
+      "chroma/plaza-fountain-usa.jpg"
+    ],
+    "candidates": [
+      "chroma/iriri-beach-bay-brazil.jpg",
+      "chroma/pontoon-bridge-at-dusk-curacao.jpg",
+      "chroma/amusement-park-sweden.jpg"
+    ]
+  }
+]

@@ -9,7 +9,7 @@ import {
   changeLayout, resetLayout, swapSlots, undoLayout, type CompositionHistory,
 } from "@/domain/composition-layout";
 import type { CompositionResponse } from "@/workers/composition.worker";
-import { ASPECT_RATIOS, COMPOSITION_VIEWS, type ComposeDisplay } from "@/domain/studio-preferences";
+import { ASPECT_RATIOS, COMPOSITION_VIEWS, collectionPngName, type ComposeDisplay } from "@/domain/studio-preferences";
 import { renderComposition } from "@/browser/composition-export";
 import type { Photo } from "./use-collection";
 
@@ -53,8 +53,9 @@ function CompositionScores({ current, result }: { current: ObjectiveScores | nul
   );
 }
 
-export function ComposeWorkspace({ photos, history, setHistory, mode, setMode, display, setDisplay, releaseNotice, retryAnalysis }: {
+export function ComposeWorkspace({ photos, collectionName, history, setHistory, mode, setMode, display, setDisplay, releaseNotice, retryAnalysis }: {
   photos: Photo[];
+  collectionName: string;
   history: CompositionHistory;
   setHistory: Dispatch<SetStateAction<CompositionHistory>>;
   mode: CompositionMode;
@@ -167,7 +168,7 @@ export function ComposeWorkspace({ photos, history, setHistory, mode, setMode, d
       const url = URL.createObjectURL(png);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "chromatic-composition.png";
+      link.download = collectionPngName(collectionName, "composition");
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
       setNotice("Composition PNG ready.");
