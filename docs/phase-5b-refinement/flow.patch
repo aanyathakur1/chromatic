@@ -1,0 +1,24 @@
+--- a/src/domain/fingerprint.ts
++++ b/src/domain/fingerprint.ts
+@@ -87,10 +87,17 @@
+       const bend = Math.sin(t * Math.PI * frequency + phase)
+         + 0.5 * shoulder * Math.cos(t * 2.2) * taper;
+       const sweep = t * reach + 96 * Math.sin(Math.PI * t + phase) * taper * shoulder;
+-      particles[j] = 600 + sweep + offsetX * (0.6 + 0.4 * taper)
+-        + radius * Math.sin(twist) * 0.83;
+-      particles[j + 1] = 260 + bend * lift + offsetY * (0.65 + 0.35 * taper)
+-        + radius * fold + 22 * taper * across * across * Math.sin(twist);
++      let x = t * reach * 0.82;
++      let y = across * breadth * taper;
++      // Integrate a smooth, shared vector field from asymmetric seed ribbons.
++      for (let step = 0; step < 13; step++) {
++        const vx = Math.cos(y / (53 + 28 * spread) + phase) + 0.42 * Math.sin(x / 104);
++        const vy = Math.sin(x / (120 + 42 * mean.contrast) + phase) - 0.38 * Math.cos(y / 65);
++        x += 14 * vx;
++        y += 14 * vy;
++      }
++      particles[j] = 550 + x + offsetX;
++      particles[j + 1] = 260 + y + offsetY;
+       // A small mark encodes the back of a fold and a stronger mark its crest.
+       particles[j + 2] = 0.64 + random() ** 2 * 1.5 + 0.62 * (1 + fold) / 2;
+     }

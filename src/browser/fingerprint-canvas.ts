@@ -8,17 +8,17 @@ export function drawFingerprint(context: CanvasRenderingContext2D, fingerprint: 
   context.save();
   context.translate(x, y);
   context.scale(width / FINGERPRINT_WIDTH, width / FINGERPRINT_WIDTH);
-  context.fillStyle = paper;
+  context.fillStyle = fingerprint.background;
   context.fillRect(0, 0, FINGERPRINT_WIDTH, FINGERPRINT_HEIGHT);
   context.beginPath();
   context.rect(0, 0, FINGERPRINT_WIDTH, FINGERPRINT_HEIGHT);
   context.clip();
   for (const { hex, particles } of fingerprint.groups) {
     context.fillStyle = hex;
-    context.globalAlpha = 0.76;
     for (let i = 0; i < particles.length; i += 3) {
-      const size = particles[i + 2] * 1.65;
-      context.fillRect(particles[i], particles[i + 1], size, size);
+      const size = particles[i + 2];
+      context.globalAlpha = 0.48 + 0.5 * Math.min(1, size / 2);
+      context.fillRect(particles[i] - size / 2, particles[i + 1] - size / 2, size * 1.55, size);
     }
   }
   context.restore();
@@ -37,35 +37,50 @@ export async function fingerprintPng(fingerprint: Fingerprint, format: Fingerpri
   if (poster) {
     context.fillStyle = paper;
     context.fillRect(0, 0, canvas.width, canvas.height);
-    drawFingerprint(context, fingerprint, 120, 680, 2160);
     context.fillStyle = ink;
-    context.font = "40px monospace";
-    context.fillText("CHROMATIC / VISUAL FINGERPRINT", 120, 160);
-    context.font = "bold 168px Helvetica, Arial, sans-serif";
-    context.fillText("An anatomy of taste.", 120, 400, 2160);
-    context.font = "64px Helvetica, Arial, sans-serif";
-    context.fillText(name, 120, 530, 2160);
-    context.fillRect(120, 600, 2160, 2);
+    context.font = "36px monospace";
+    context.fillText("CHROMATIC", 120, 155);
+    context.textAlign = "right";
+    context.fillText("COLLECTION STUDIES / 01", 2280, 155);
+    context.textAlign = "left";
+    context.fillRect(120, 204, 2160, 2);
+    context.font = "bold 174px Helvetica, Arial, sans-serif";
+    context.fillText("Visual Fingerprint", 109, 405, 2160);
+    context.font = "59px Helvetica, Arial, sans-serif";
+    context.fillText(name, 120, 536, 2160);
+    drawFingerprint(context, fingerprint, 120, 665, 2160);
 
     const { palette, count, mean } = fingerprint.profile;
+    context.fillStyle = ink;
     context.font = "36px monospace";
-    context.fillText("FIG. 01 / VISUAL FINGERPRINT", 120, 1690);
-    context.fillText("PROPORTIONAL PALETTE", 120, 1900);
+    context.fillText("01  /  MEASURED PALETTE", 120, 1730);
+    context.textAlign = "right";
+    context.fillText(`${count} ${count === 1 ? "PHOTOGRAPH" : "PHOTOGRAPHS"}`, 2280, 1730);
+    context.textAlign = "left";
     let offset = 120;
     for (const { hex, proportion } of palette) {
       context.fillStyle = hex;
-      context.fillRect(offset, 1940, 2160 * proportion, 140);
+      context.fillRect(offset, 1780, 2160 * proportion, 172);
       offset += 2160 * proportion;
     }
     context.fillStyle = ink;
-    context.fillText(`${count} ${count === 1 ? "PHOTOGRAPH" : "PHOTOGRAPHS"}`, 120, 2210);
-    context.fillText(`BRIGHTNESS ${(100 * mean.brightness).toFixed(1)}%`, 120, 2290);
-    context.fillText(`SATURATION ${(100 * mean.saturation).toFixed(1)}%`, 120, 2370);
-    context.fillText(`TONAL CONTRAST ${(100 * mean.contrast).toFixed(1)}%`, 1260, 2290);
-    context.fillText(`WARMTH ${mean.warmth.toFixed(1)} b*`, 1260, 2370);
-    context.fillRect(120, 2510, 2160, 2);
+    context.fillRect(120, 2075, 2160, 2);
+    const metrics = [
+      ["BRIGHTNESS", `${(100 * mean.brightness).toFixed(1)}%`],
+      ["SATURATION", `${(100 * mean.saturation).toFixed(1)}%`],
+      ["LIGHT–DARK CONTRAST", `${(100 * mean.contrast).toFixed(1)}%`],
+      ["WARMTH", `${mean.warmth.toFixed(1)} b*`],
+    ];
+    metrics.forEach(([label, value], i) => {
+      const x = 120 + i * 550;
+      context.font = "34px monospace";
+      context.fillText(label, x, 2180);
+      context.font = "72px Helvetica, Arial, sans-serif";
+      context.fillText(value, x, 2306);
+    });
+    context.fillRect(120, 2500, 2160, 2);
     context.font = "60px Helvetica, Arial, sans-serif";
-    context.fillText("The mathematics of taste.", 120, 2650);
+    context.fillText("The mathematics of taste.", 120, 2645);
   } else {
     drawFingerprint(context, fingerprint, 0, 0, canvas.width);
   }

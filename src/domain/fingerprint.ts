@@ -2,7 +2,7 @@ import { collectionProfile, METRICS, type PhotoAnalysis } from "./analysis.ts";
 import { squaredLabDistance } from "./color.ts";
 import { seededRandom } from "./palette.ts";
 
-export const PARTICLE_COUNT = 9600;
+export const PARTICLE_COUNT = 24000;
 export const FINGERPRINT_WIDTH = 1200;
 export const FINGERPRINT_HEIGHT = 520;
 
@@ -52,30 +52,62 @@ export function generateFingerprint(analyses: readonly PhotoAnalysis[]) {
     }
   }
 
-  const winding = 1.15 + 2.8 * mean.saturation;
-  const opening = 45 + 155 * Math.min(1, mean.contrast + deviation.brightness);
-  const phase = (random() - 0.5) * 1.4 + mean.warmth / 125;
-  const groups = palette.map(({ lab: [lightness, a, b], hex }, i) => {
+  const center = palette.reduce(([lightness, a, b], swatch) => [
+    lightness + swatch.lab[0] * swatch.proportion,
+    a + swatch.lab[1] * swatch.proportion,
+    b + swatch.lab[2] * swatch.proportion,
+  ], [0, 0, 0]);
+  const colorSpread = Math.sqrt(palette.reduce((sum, swatch) =>
+    sum + swatch.proportion * squaredLabDistance(swatch.lab, [center[0], center[1], center[2]]), 0));
+  const spread = Math.min(1, colorSpread / 50);
+  const phase = (random() - 0.5) * 0.55 + mean.warmth / 23;
+  const frequency = 0.72 + mean.saturation * 0.52 + Math.min(0.65, deviation.warmth / 23);
+  const shoulder = Math.max(-1, Math.min(1, mean.warmth / 14));
+  const turn = 1.0 + 3.9 * mean.saturation;
+  const lift = 37 + 104 * mean.contrast + 112 * deviation.brightness;
+  const groups = palette.map(({ lab: [lightness, a, b], hex, proportion }, i) => {
     const { weight, residual } = variation[i];
-    const dispersion = 7 + Math.min(35, weight ? Math.sqrt(residual / weight) : 0);
-    const cx = 600 + a * 2.25 + (lightness - 50) * 1.8;
-    const cy = 260 - b * 1.24 - (lightness - 50) * 0.65;
-    const twist = phase + a / 95 - b / 130;
-    const reach = 155 + 135 * Math.sqrt(palette[i].proportion);
+    const dispersion = Math.min(35, weight ? Math.sqrt(residual / weight) : 0);
+    const offsetX = (a - center[1]) * 2.2 + (lightness - center[0]) * 1.45;
+    const offsetY = (center[2] - b) * 1.65;
+    const reach = 360 + 150 * Math.sqrt(proportion);
+    const breadth = 34 + 132 * spread + 90 * deviation.contrast + 0.8 * dispersion;
     const particles = new Float32Array(counts[i] * 3);
     for (let j = 0; j < particles.length; j += 3) {
-      const t = (random() + random() + random()) / 3 * 2 - 1;
-      const strand = Math.floor(random() * 11) - 5;
-      const angle = twist + t * winding + strand * 0.026;
-      const radius = (0.24 + 0.76 * Math.abs(t)) * reach;
-      const scatter = dispersion * (0.55 + Math.abs(t));
-      particles[j] = 600 + 1.48 * (cx - 600 + Math.cos(angle) * radius * Math.sign(t) + (random() - random()) * scatter);
-      particles[j + 1] = 260 + 1.48 * (cy - 260 + Math.sin(angle) * radius * 0.53 * Math.sign(t)
-        + Math.sin(Math.PI * t) * opening * 0.36 + strand * 2.5 + (random() - random()) * scatter);
-      particles[j + 2] = 0.57 + random() ** 2 * 1.28;
+      // Longitudinal samples cover the whole ribbon. Cross-sections alternate
+      // between soft fill and tightly spaced fibers to reveal folds in projection.
+      const t = (random() + random() * 0.2) / 0.6 - 1;
+      const strand = random() * 2 - 1;
+      const fiber = random() < 0.8 ? Math.round(strand * 22) / 22 : strand;
+      const across = fiber + (random() - 0.5) * 0.028;
+      const taper = Math.max(0, 1 - t * t) ** 0.65;
+      const twist = phase + t * turn + (b - center[2]) / 70 + across * (0.8 + spread);
+      const fold = Math.cos(twist);
+      const radius = taper * breadth * across;
+      const bend = Math.sin(t * Math.PI * frequency + phase)
+        + 0.5 * shoulder * Math.cos(t * 2.2) * taper;
+      const sweep = t * reach + 96 * Math.sin(Math.PI * t + phase) * taper * shoulder;
+      particles[j] = 600 + sweep + offsetX * (0.6 + 0.4 * taper)
+        + radius * Math.sin(twist) * 0.83;
+      particles[j + 1] = 260 + bend * lift + offsetY * (0.65 + 0.35 * taper)
+        + radius * fold + 22 * taper * across * across * Math.sin(twist);
+      // A small mark encodes the back of a fold and a stronger mark its crest.
+      particles[j + 2] = 0.64 + random() ** 2 * 1.5 + 0.62 * (1 + fold) / 2;
     }
     return { hex, particles };
   });
+  // Pick an achromatic substrate by coverage-weighted lightness contrast.
+  // The measured swatches are still the only particle colors.
+  const paperContrast = palette.reduce((sum, swatch) =>
+    sum + swatch.proportion * Math.abs(94 - swatch.lab[0]), 0);
+  const inkContrast = palette.reduce((sum, swatch) =>
+    sum + swatch.proportion * Math.abs(swatch.lab[0] - 9), 0);
+  const lightCoverage = palette.reduce((sum, swatch) =>
+    sum + (swatch.lab[0] >= 54 ? swatch.proportion : 0), 0);
+  const darkCoverage = palette.reduce((sum, swatch) =>
+    sum + (swatch.lab[0] <= 26 ? swatch.proportion : 0), 0);
+  const background = lightCoverage >= 0.18 && darkCoverage >= 0.18 ? "#353535"
+    : paperContrast >= inkContrast ? "#f3f2ee" : "#191919";
   // Fit exceptional Lab extrema into the plate with one uniform transform.
   let extent = 1;
   for (const { particles } of groups) {
@@ -91,7 +123,7 @@ export function generateFingerprint(analyses: readonly PhotoAnalysis[]) {
       }
     }
   }
-  return { profile, groups };
+  return { profile, groups, background };
 }
 
 export type Fingerprint = NonNullable<ReturnType<typeof generateFingerprint>>;

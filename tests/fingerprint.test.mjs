@@ -52,3 +52,11 @@ test("empty, monochromatic, and single-image profiles produce finite reproducibl
   }
   assert.equal(generateFingerprint([gray]).groups.length, 1);
 });
+
+test("pale and near-black monochromatic collections choose a contrasting neutral substrate", () => {
+  for (const [value, background] of [[255, "#191919"], [0, "#f3f2ee"]]) {
+    const result = generateFingerprint([analyze([value, value, value])]);
+    assert.equal(result.background, background);
+    assert.equal(result.groups[0].hex, result.profile.palette[0].hex);
+  }
+});

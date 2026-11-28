@@ -1,8 +1,10 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { METRICS, type CollectionProfile, type Metric, type PhotoAnalysis } from "@/domain/analysis";
+import { memo, useEffect, useMemo, useState } from "react";
+import { METRICS, type Metric, type PhotoAnalysis } from "@/domain/analysis";
 import { Palette, share } from "./palette-strip";
 import { generateFingerprint, type Fingerprint } from "@/domain/fingerprint";
 import { VisualFingerprint } from "./visual-fingerprint";
+import { ColorScatter } from "./color-scatter";
+import { MetricDistributions } from "./metric-distributions";
 import type { Photo } from "./use-collection";
 
 const labels: Record<Metric, string> = {
@@ -10,126 +12,6 @@ const labels: Record<Metric, string> = {
 };
 
 const signed = (value: number) => value.toFixed(1).replace(/^-0\.0$/, "0.0").replace(/^-/, "−");
-
-function MetricDistributions({ profile, analyses }: { profile: CollectionProfile; analyses: PhotoAnalysis[] }) {
-  return (
-    <figure className="metric-sheet">
-      <h3>Light & tone</h3>
-      <figcaption>Each tick is a photograph. The cobalt marker shows the collection average. Variation describes how spread out the photographs are.</figcaption>
-      {METRICS.map((metric) => {
-        const warmth = metric === "warmth";
-        const position = (value: number) => `${warmth ? (value + 110) / 2.2 : value * 100}%`;
-        const format = (value: number) => warmth ? `${signed(value)} b*` : share(value);
-        return (
-          <div className="metric-row" key={metric}>
-            <div className="metric-heading">
-              <h4>{labels[metric]}</h4>
-              <span className="mono">Average {format(profile.mean[metric])} · Variation {format(profile.deviation[metric])}</span>
-            </div>
-            {warmth && <p className="warmth-help">Warmth uses a blue–yellow color proxy. Physical color temperature is measured in kelvin.</p>}
-            {metric === "contrast" && <p className="warmth-help">Shows how far apart the lighter and darker tones are.</p>}
-            <div className="metric-axis" aria-hidden="true">
-              {warmth && <i className="metric-neutral" />}
-              {analyses.map(({ metrics }, i) => <i className="metric-tick" key={i} style={{ left: position(metrics[metric]) }} />)}
-              <i className="metric-mean" style={{ left: position(profile.mean[metric]) }} />
-            </div>
-            <div className="metric-extents mono" aria-hidden="true">
-              <span>{warmth ? "−110 · Blue" : "0%"}</span>
-              <span>{warmth ? "Yellow · +110" : "100%"}</span>
-            </div>
-          </div>
-        );
-      })}
-    </figure>
-  );
-}
-
-const grid = [-100, -50, 0, 50, 100];
-
-type AnalyzedPhoto = { id: string; name: string; analysis: PhotoAnalysis };
-
-function ColorScatter({ photos }: { photos: AnalyzedPhoto[] }) {
-  const viewSelect = useRef<HTMLSelectElement>(null);
-  const [photoId, setPhotoId] = useState("");
-  const [activeKey, setActiveKey] = useState("");
-  const selected = photos.find(({ id }) => id === photoId);
-  const visible = selected ? [selected] : photos;
-  const points = visible.flatMap(({ id, name, analysis }) =>
-    analysis.palette.map((swatch, i) => ({ ...swatch, key: `${id}-${i}`, id, name, i })))
-    .sort((a, b) => b.proportion - a.proportion);
-  const active = points.find(({ key }) => key === activeKey);
-
-  return (
-    <figure className="scatter-sheet">
-      <span className="mono figure-index">Fig. 02</span>
-      <h3>Color Map</h3>
-      <figcaption>Each dot is a measured palette center from one photograph. The a* axis runs green to red and b* runs blue to yellow. Lightness is omitted.</figcaption>
-      <label className="analysis-field">
-        Photograph view
-        <select ref={viewSelect} value={selected?.id ?? ""} onChange={(event) => {
-          setPhotoId(event.currentTarget.value);
-          setActiveKey("");
-        }}>
-          <option value="">Whole collection</option>
-          {photos.map(({ id, name }, i) => <option key={id} value={id}>{i + 1} · {name}</option>)}
-        </select>
-      </label>
-      <svg viewBox="0 0 330 310" role="group" aria-label="CIELAB palette clusters">
-        <rect x="45" y="25" width="240" height="240" className="scatter-frame" />
-        {grid.map((tick) => <g key={tick} className={tick === 0 ? "scatter-origin" : "scatter-grid"}>
-          <path d={`M${165 + tick} 25v240 M45 ${145 - tick}h240`} />
-          <text x={165 + tick} y="281" textAnchor="middle">{tick}</text>
-          <text x="39" y={149 - tick} textAnchor="end">{tick}</text>
-        </g>)}
-        {points.map(({ lab: [, a, b], hex, proportion, key, name, i }) => (
-          <g key={key} role="button" tabIndex={0} aria-pressed={key === activeKey}
-            aria-label={`${name}, color ${i + 1}, ${hex}, ${share(proportion)} photo coverage`}
-            className="scatter-control"
-            onPointerEnter={() => setActiveKey(key)} onFocus={() => setActiveKey(key)}
-            onClick={() => setActiveKey(key)} onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                setActiveKey(key);
-              }
-            }}>
-            <circle cx={165 + a} cy={145 - b} r={Math.max(10, Math.sqrt(proportion / visible.length) * 24)}
-              fill="transparent" />
-            <circle cx={165 + a} cy={145 - b} r={Math.sqrt(proportion / visible.length) * 24}
-              fill={hex} className="scatter-point" />
-          </g>
-        ))}
-        <text x="165" y="301" textAnchor="middle">Green ← a* → Red</text>
-        <text transform="translate(12 145) rotate(-90)" textAnchor="middle">Blue ← b* → Yellow</text>
-      </svg>
-      <label className="analysis-field">Inspect a plotted color
-        <select value={active?.key ?? ""} onChange={(event) => setActiveKey(event.currentTarget.value)}>
-          <option value="">Choose a color</option>
-          {points.map(({ key, name, i, hex }) => <option value={key} key={key}>{hex} · {name} · {i + 1}</option>)}
-        </select>
-      </label>
-      <div className="scatter-detail" role="status">{active ? <>
-        <strong className="mono">{active.hex}</strong> · {share(active.proportion)} of {active.name}
-        {!selected && <> · {share(active.proportion / photos.length)} collection weight</>}
-        <br /><span className="mono">L* {signed(active.lab[0])} · a* {signed(active.lab[1])} · b* {signed(active.lab[2])}</span>
-      </> : "Choose a dot to see its coverage and source photograph."}</div>
-      {!selected && active && <button className="action action-secondary" type="button"
-        onClick={() => {
-          setPhotoId(active.id);
-          viewSelect.current?.focus();
-        }}>Show source photograph</button>}
-
-    </figure>
-  );
-}
-
-function collectionInsight({ mean, deviation, count }: CollectionProfile) {
-  const tone = mean.brightness < 0.35 ? "leans dark" : mean.brightness > 0.65 ? "leans bright" : "sits in the midtones";
-  const saturation = mean.saturation < 0.25 ? "muted" : mean.saturation > 0.55 ? "vivid" : "moderately saturated";
-  const warmth = mean.warmth < -5 ? "blue" : mean.warmth > 5 ? "yellow" : "neutral on the blue–yellow axis";
-  const colorBias = Math.abs(mean.warmth) > 5 ? `leans toward ${warmth}` : `is ${warmth}`;
-  const spread = deviation.brightness >= 0.15 ? "Brightness varies across the photographs." : "Brightness is fairly consistent across the photographs.";
-  return `The average tone ${tone}. Color is ${saturation} and ${colorBias}.${count > 1 ? ` ${spread}` : ""}`;
-}
 
 function Methodology() {
   return (
@@ -141,6 +23,7 @@ function Methodology() {
       </details>
       <details>
         <summary>Brightness, saturation, contrast and warmth</summary>
+        <p>The reading guides use descriptive thresholds for averages and population standard deviations. Brightness uses 35% and 65%, saturation 25% and 55%, and contrast 25% and 60% as low and high cutoffs. Warmth averages within ±5 b* read as near neutral and those beyond ±15 b* get a stronger directional description. A standard deviation of at most 8 percentage points, or 5 b* for warmth, reads as fairly consistent. At least 15 points, or 12 b*, reads as a wide spread. These are editorial heuristics.</p>
         <p>Brightness is the alpha-weighted mean L* divided by 100. Saturation is the alpha-weighted mean of (max RGB − min RGB) / max RGB on encoded sRGB, with black assigned zero. Contrast is (P90(L*) − P10(L*)) / 100, where each weighted percentile is the first L* at which cumulative alpha reaches its threshold. All three range from 0 to 100% in the display. Contrast can miss small highlight or shadow regions.</p>
         <p>Warmth is mean b* weighted by alpha, in raw Lab units. Negative values tend toward blue and positive values toward yellow. This proxy describes one color axis. It has no calibration in kelvin and carries no judgment of artistic quality.</p>
       </details>
@@ -162,8 +45,8 @@ export const AnalysisWorkspace = memo(function AnalysisWorkspace({ photos, name,
   start: () => void;
   retry: () => void;
 }) {
-  const analyzed = useMemo(() => photos.flatMap(({ id, file, result }) =>
-    result && "analysis" in result ? [{ id, name: file.name, analysis: result.analysis }] : []), [photos]);
+  const analyzed = useMemo(() => photos.flatMap(({ id, file, url, result }, index) =>
+    result && "analysis" in result ? [{ id, name: file.name, url, number: index + 1, analysis: result.analysis }] : []), [photos]);
   const analyses = useMemo(() => analyzed.map(({ analysis }) => analysis), [analyzed]);
   const fingerprintInput = useMemo(() => JSON.stringify(analyses), [analyses]);
   const [generated, setGenerated] = useState<{ input: string; fingerprint: Fingerprint | null } | null>(null);
@@ -209,7 +92,6 @@ export const AnalysisWorkspace = memo(function AnalysisWorkspace({ photos, name,
             <section className="collection-palette" aria-labelledby="palette-title">
               <h3 id="palette-title">Collection palette</h3>
               <Palette colors={profile.palette} large />
-              <p className="collection-insight">{collectionInsight(profile)}</p>
             </section>
             <MetricDistributions profile={profile} analyses={analyses} />
           </div>

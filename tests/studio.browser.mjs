@@ -77,7 +77,7 @@ test("Studio preserves local photo and match state across views and updates rank
     assert.equal(await page.getByRole("button", { name: "Large", exact: true }).getAttribute("aria-pressed"), "true");
     await page.getByRole("link", { name: /^(Analyze collection|View analysis)$/ }).click();
     await page.getByText("1 of 1 photographs analyzed.").waitFor();
-    await page.getByText(/The average tone/).waitFor();
+    await page.getByText(/Average brightness sits/).waitFor();
     await open(/Match/);
     await page.locator(".match-score").nth(1).waitFor();
     assert.deepEqual(await names(), ["neutral.png", "pink.png"]);
