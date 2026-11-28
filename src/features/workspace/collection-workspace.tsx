@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { SectionLabel, SiteFooter } from "@/components/editorial";
 import { formatBytes, MAX_PHOTOS } from "@/domain/collection";
 import { useCollection } from "./use-collection";
+import { useWorkspaceStorage } from "./use-workspace-storage";
 import { useAnalysis } from "./use-analysis";
 import { collectionProfile } from "@/domain/analysis";
 import { DEFAULT_WEIGHTS } from "@/domain/matching";
@@ -12,7 +12,6 @@ import { MatchWorkspace } from "./match-workspace";
 import { AnalysisWorkspace } from "./analysis-workspace";
 
 const sections = ["Collection", "Analysis", "Match", "Compose"];
-const sectionNumber = (index: number) => String(index + 1).padStart(2, "0");
 const sectionId = (name: string) => name.toLowerCase();
 
 function subscribeToHash(change: () => void) {
@@ -24,7 +23,9 @@ export function CollectionWorkspace() {
   const reference = useCollection();
   const { photos, errors, progress, addFiles, removePhoto, clearCollection, retryAnalysis } = reference;
   const candidates = useCollection(MAX_PHOTOS, "Candidate");
-  const [weights, setWeights] = useState({ ...DEFAULT_WEIGHTS });
+  const [weights, setWeights] = useState(DEFAULT_WEIGHTS);
+  const [detailedMatch, setDetailedMatch] = useState(false);
+  const [weightsOpen, setWeightsOpen] = useState(false);
   const [matchNotice, setMatchNotice] = useState("");
   const [analysisEnabled, setAnalysisEnabled] = useState(false);
   const activeSection = useSyncExternalStore(subscribeToHash, () => {
@@ -48,158 +49,218 @@ export function CollectionWorkspace() {
   const clearButton = useRef<HTMLButtonElement>(null);
   const dragDepth = useRef(0);
   const [dragging, setDragging] = useState(false);
+  const [largePhotos, setLargePhotos] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const dataButton = useRef<HTMLButtonElement>(null);
+  const cancelDataReset = useRef<HTMLButtonElement>(null);
+  const { restorePhotos: restoreReference } = reference;
+  const { restorePhotos: restoreCandidates } = candidates;
+  const restoreWorkspace = useCallback<Parameters<typeof useWorkspaceStorage>[3]>((restored) => {
+    restoreReference(restored.references);
+    restoreCandidates(restored.candidates);
+    const settings = restored.preferences;
+    setAnalysisEnabled(Boolean(settings?.analysisEnabled || restored.hasStaleReferences));
+    if (!settings) return;
+    setWeights(settings.weights);
+    setLargePhotos(settings.largePhotos);
+    setDetailedMatch(settings.detailedMatch);
+    setWeightsOpen(settings.weightsOpen);
+    if (!window.location.hash && settings.section !== "#collection") {
+      window.history.replaceState(null, "", settings.section);
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    }
+  }, [restoreCandidates, restoreReference]);
+  const preferences = useMemo(() => {
+    if (weights === DEFAULT_WEIGHTS && activeSection === "#collection" &&
+      !analysisEnabled && !largePhotos && !detailedMatch && !weightsOpen) return undefined;
+    return { weights, analysisEnabled, largePhotos, detailedMatch, weightsOpen, section: activeSection };
+  }, [weights, analysisEnabled, largePhotos, detailedMatch, weightsOpen, activeSection]);
+  const { ready, status } = useWorkspaceStorage(photos, candidates.photos, preferences, restoreWorkspace);
+  const [confirmAll, setConfirmAll] = useState(false);
+
+  function clearAllWorkspaceData() {
+    clearCollection();
+    candidates.clearCollection();
+    setWeights(DEFAULT_WEIGHTS);
+    setAnalysisEnabled(false);
+    setLargePhotos(false);
+    setDetailedMatch(false);
+    setWeightsOpen(false);
+    setMatchNotice("");
+    setConfirmClear(false);
+    setConfirmAll(false);
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    requestAnimationFrame(() => dataButton.current?.focus());
+  }
+
   const canAdd = !progress && photos.length < MAX_PHOTOS;
   const totalBytes = photos.reduce((sum, photo) => sum + photo.file.size, 0);
 
   return (
-    <main className="frame workspace">
-      <div className="workspace-heading">
-        <h1>STUDIO</h1>
-        <p>Photographs stay in this browser session. Reloading clears the collection.</p>
-      </div>
+    <main className="workspace">
       <div className="workspace-layout">
-        <nav className="workspace-index" aria-label="Studio sections">
-          <p className="mono index-heading">Workspace</p>
-          {sections.map((name, index) => {
-            const href = `#${sectionId(name)}`;
-            const current = activeSection === href;
-            return <a className={`index-entry${current ? " current" : ""}`} href={href} key={name}
-              onClick={() => { if (href === "#match" || activeSection === "#match") setAnalysisEnabled(true); }}
-              aria-current={current ? "location" : undefined}>
-              <span className="index-name"><span>{sectionNumber(index)} /</span><span>{name}</span></span>
-              {index === 3 && <small>Upcoming</small>}
-            </a>;
-          })}
-        </nav>
+        <div className="workspace-rail">
+          <nav className="workspace-index" aria-label="Studio sections">
+            {sections.map((name, index) => {
+              const href = `#${sectionId(name)}`;
+              const current = activeSection === href;
+              return <a className={`index-entry${current ? " current" : ""}`} href={href} key={name}
+                onClick={() => { if (href === "#match" || activeSection === "#match") setAnalysisEnabled(true); }}
+                aria-current={current ? "location" : undefined}>
+                <span>{name}</span>
+                {index === 3 && <small>Upcoming</small>}
+              </a>;
+            })}
+          </nav>
+          <details className="workspace-data">
+            <summary>Local data</summary>
+            <p className="studio-session">Photos and analysis are stored locally in this browser on this device.</p>
+            <button ref={dataButton} className="action action-secondary" type="button" disabled={!ready}
+              onClick={() => {
+                setConfirmAll(true);
+                requestAnimationFrame(() => cancelDataReset.current?.focus());
+              }}>Clear all workspace data</button>
+          </details>
+        </div>
         <div className="workspace-content">
-          <section id="collection" hidden={activeSection !== "#collection"} aria-labelledby="collection-title">
-            <div className="collection-heading">
-              <div><SectionLabel>01 / Collection</SectionLabel><h2 id="collection-title">Contact sheet</h2></div>
-              <button ref={clearButton} className="action action-secondary" type="button" disabled={!photos.length && !progress}
-                onClick={() => setConfirmClear(true)}>Clear collection</button>
+          <p className={status.startsWith("Saving") ? "workspace-status sr-only" : "workspace-status"} role="status">{status}</p>
+          {confirmAll && <div className="clear-confirm" role="group" aria-label="Confirm clearing all workspace data">
+            <p>Delete all reference and candidate photos, analysis, and preferences stored on this device?</p>
+            <button className="action action-primary" type="button" onClick={clearAllWorkspaceData}>Delete workspace data</button>
+            <button ref={cancelDataReset} className="action action-secondary" type="button" onClick={() => {
+              setConfirmAll(false);
+              dataButton.current?.focus();
+            }}>Cancel</button>
+          </div>}
+          <div hidden={!ready}>
+            <section id="collection" hidden={activeSection !== "#collection"} aria-labelledby="collection-title">
+              <div className="collection-heading">
+                <h2 id="collection-title">Contact sheet</h2>
+                <button ref={clearButton} className="action action-secondary" type="button" disabled={!photos.length && !progress}
+                  onClick={() => setConfirmClear(true)}>Clear collection</button>
+              </div>
+              {confirmClear && (
+                <div className="clear-confirm" role="group" aria-label="Confirm clearing the collection">
+                  <p>Clear all reference photographs?</p>
+                  <button className="action action-primary" type="button" onClick={() => {
+                    clearCollection();
+                    setConfirmClear(false);
+                    requestAnimationFrame(() => addButton.current?.focus());
+                  }}>Clear photos</button>
+                  <button className="action action-secondary" type="button" onClick={() => {
+                    setConfirmClear(false);
+                    clearButton.current?.focus();
+                  }}>Cancel</button>
+                </div>
+              )}
+              <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                multiple hidden onChange={(event) => {
+                  void addFiles(Array.from(event.currentTarget.files ?? []));
+                  event.currentTarget.value = "";
+                }} />
+              <div className={`drop-zone${photos.length ? " has-photos" : ""}${dragging ? " drag-active" : ""}`}
+                onDragEnter={(event) => {
+                  if (!event.dataTransfer.types.includes("Files")) return;
+                  event.preventDefault();
+                  dragDepth.current++;
+                  if (canAdd) setDragging(true);
+                }}
+                onDragOver={(event) => {
+                  if (!event.dataTransfer.types.includes("Files")) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = canAdd ? "copy" : "none";
+                }}
+                onDragLeave={() => {
+                  dragDepth.current = Math.max(0, dragDepth.current - 1);
+                  if (!dragDepth.current) setDragging(false);
+                }}
+                onDrop={(event) => {
+                  if (!event.dataTransfer.types.includes("Files")) return;
+                  event.preventDefault();
+                  dragDepth.current = 0;
+                  setDragging(false);
+                  if (canAdd) void addFiles(Array.from(event.dataTransfer.files));
+                }}>
+                <span className="drop-symbol" aria-hidden="true">+</span>
+                <div className="drop-copy">
+                  <h3>{photos.length === MAX_PHOTOS ? "Collection full" : "Drop photographs here"}</h3>
+                  <p>JPEG, PNG, WebP · up to 15 MiB and 24 MP each</p>
+                </div>
+                <button ref={addButton} className="action action-primary" type="button" disabled={!canAdd} onClick={() => fileInput.current?.click()}>
+                  Add photographs
+                </button>
+              </div>
+              <p className="mono import-status" role="status">
+                {progress ? `Importing photographs — ${progress.done} / ${progress.total} checked`
+                  : photos.length ? `${photos.length} / ${MAX_PHOTOS} photographs · ${formatBytes(totalBytes)}`
+                    : "Your contact sheet is empty"}
+              </p>
+              {errors.length > 0 && (
+                <div className="import-errors" role="alert">
+                  <strong>Some files couldn’t be added</strong>
+                  <ul>{errors.map((error, i) => <li key={i}>{error}</li>)}</ul>
+                </div>
+              )}
+              {photos.length > 0 && (
+                <div className="collection-action">
+                  <div className="view-switch" role="group" aria-label="Contact sheet size">
+                    <button type="button" aria-pressed={!largePhotos} onClick={() => setLargePhotos(false)}>Compact</button>
+                    <button type="button" aria-pressed={largePhotos} onClick={() => setLargePhotos(true)}>Large</button>
+                  </div>
+                  <a className="action action-primary" href="#analysis" onClick={() => setAnalysisEnabled(true)}>
+                    {analysisEnabled ? "View analysis" : "Analyze collection"}
+                  </a>
+                </div>
+              )}
+              {photos.length > 0 && (
+                <ul className={`contact-sheet collection-sheet${largePhotos ? " photo-large" : ""}`} aria-label="Photographic contact sheet">
+                  {photos.map(({ id, file, url, width, height }, index) => (
+                    <li key={id}>
+                      <div className="photo-frame">
+                        {/* Native images keep browser-local blob URLs out of the Next.js image pipeline. */}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={url} alt={file.name} loading={index < 6 ? "eager" : "lazy"} />
+                        <button className="remove-photo" aria-label={`Remove ${file.name}`} type="button" onClick={() => removePhoto(id)}>×</button>
+                      </div>
+                      <div className="photo-caption">
+                        <span className="mono photo-dimensions">{width} × {height}</span>
+                        <span className="photo-name" title={file.name}>{file.name}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <div hidden={activeSection !== "#analysis"}>
+              <AnalysisWorkspace photos={photos} profile={profile} enabled={enabled} pending={Boolean(pending)}
+                start={() => setAnalysisEnabled(true)} retry={retryAnalysis} />
             </div>
-            {confirmClear && (
-              <div className="clear-confirm" role="group" aria-label="Confirm clearing the collection">
-                <p>Clear all reference photographs?</p>
-                <button className="action action-primary" type="button" onClick={() => {
-                  clearCollection();
-                  setConfirmClear(false);
-                  requestAnimationFrame(() => addButton.current?.focus());
-                }}>Clear photos</button>
-                <button className="action action-secondary" type="button" onClick={() => {
-                  setConfirmClear(false);
-                  clearButton.current?.focus();
-                }}>Cancel</button>
-              </div>
-            )}
-            <dl className="collection-meta mono" aria-label="Collection metadata">
-              <div><dt>Photographs</dt><dd>{String(photos.length).padStart(2, "0")} / {MAX_PHOTOS}</dd></div>
-              <div><dt>File size</dt><dd>{formatBytes(totalBytes)}</dd></div>
-              <div><dt>Layout</dt><dd>3 columns</dd></div>
-            </dl>
-            <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-              multiple hidden onChange={(event) => {
-                void addFiles(Array.from(event.currentTarget.files ?? []));
-                event.currentTarget.value = "";
-              }} />
-            <div className={`drop-zone${dragging ? " drag-active" : ""}`}
-              onDragEnter={(event) => {
-                if (!event.dataTransfer.types.includes("Files")) return;
-                event.preventDefault();
-                dragDepth.current++;
-                if (canAdd) setDragging(true);
-              }}
-              onDragOver={(event) => {
-                if (!event.dataTransfer.types.includes("Files")) return;
-                event.preventDefault();
-                event.dataTransfer.dropEffect = canAdd ? "copy" : "none";
-              }}
-              onDragLeave={() => {
-                dragDepth.current = Math.max(0, dragDepth.current - 1);
-                if (!dragDepth.current) setDragging(false);
-              }}
-              onDrop={(event) => {
-                if (!event.dataTransfer.types.includes("Files")) return;
-                event.preventDefault();
-                dragDepth.current = 0;
-                setDragging(false);
-                if (canAdd) void addFiles(Array.from(event.dataTransfer.files));
-              }}>
-              <span className="drop-symbol" aria-hidden="true">+</span>
-              <div className="drop-copy">
-                <h3>{photos.length === MAX_PHOTOS ? "Collection full" : "Drop photographs here"}</h3>
-                <p>JPEG, PNG, WebP · up to 15 MiB and 24 MP each</p>
-              </div>
-              <button ref={addButton} className="action action-primary" type="button" disabled={!canAdd} onClick={() => fileInput.current?.click()}>
-                Add photographs
-              </button>
+            <div hidden={activeSection !== "#match"}>
+              <MatchWorkspace candidates={candidates} profile={profile} referenceCount={photos.length}
+                referencePending={Boolean(pending || progress)} retryReference={() => {
+                  setAnalysisEnabled(true);
+                  retryAnalysis();
+                }} weights={weights} setWeights={setWeights} notice={matchNotice}
+                detailedView={detailedMatch} setDetailedView={setDetailedMatch} weightsOpen={weightsOpen} setWeightsOpen={setWeightsOpen}
+                promote={(photo) => {
+                  if (!candidates.transferPhoto(photo.id, reference.receivePhoto)) {
+                    setMatchNotice("The reference collection is full.");
+                    return;
+                  }
+                  setAnalysisEnabled(true);
+                  setMatchNotice(`${photo.file.name} added to the reference collection.`);
+                }} />
             </div>
-            <p className="mono import-status" role="status">
-              {progress ? `Importing photographs — ${progress.done} / ${progress.total} checked`
-                : photos.length ? `${photos.length} ${photos.length === 1 ? "photograph" : "photographs"} in this session`
-                  : "Your contact sheet is empty"}
-            </p>
-            {errors.length > 0 && (
-              <div className="import-errors" role="alert">
-                <strong>Some files couldn’t be added</strong>
-                <ul>{errors.map((error, i) => <li key={i}>{error}</li>)}</ul>
+            <section id="compose" hidden={activeSection !== "#compose"} aria-labelledby="compose-title">
+              <div className="collection-heading">
+                <h2 id="compose-title">Compose</h2>
               </div>
-            )}
-            {photos.length > 0 && (
-              <div className="collection-action">
-                <a className="action action-primary" href="#analysis" onClick={() => setAnalysisEnabled(true)}>
-                  {analysisEnabled ? "View analysis" : "Analyze collection"}
-                </a>
-              </div>
-            )}
-            {photos.length > 0 && (
-              <ul className="contact-sheet" aria-label="Photographic contact sheet">
-                {photos.map(({ id, file, url, width, height }, index) => (
-                  <li key={id}>
-                    <div className="photo-frame">
-                      {/* Native images keep browser-local blob URLs out of the Next.js image pipeline. */}
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={url} alt={file.name} loading={index < 6 ? "eager" : "lazy"} />
-                      <button className="remove-photo" aria-label={`Remove ${file.name}`} type="button" onClick={() => removePhoto(id)}>×</button>
-                    </div>
-                    <div className="photo-caption">
-                      <span className="mono">{String(index + 1).padStart(2, "0")} / {width} × {height}</span>
-                      <span className="photo-name" title={file.name}>{file.name}</span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <div hidden={activeSection !== "#analysis"}>
-            <AnalysisWorkspace photos={photos} profile={profile} enabled={enabled} pending={Boolean(pending)}
-              start={() => setAnalysisEnabled(true)} retry={retryAnalysis} />
+              <p className="analysis-status">Grid composition is upcoming.</p>
+            </section>
           </div>
-          <div hidden={activeSection !== "#match"}>
-            <MatchWorkspace candidates={candidates} profile={profile} referenceCount={photos.length}
-              referencePending={Boolean(pending || progress)} retryReference={() => {
-                setAnalysisEnabled(true);
-                retryAnalysis();
-              }} weights={weights} setWeights={setWeights} notice={matchNotice}
-              promote={(photo) => {
-                if (!candidates.transferPhoto(photo.id, reference.receivePhoto)) {
-                  setMatchNotice("The reference collection is full.");
-                  return;
-                }
-                setAnalysisEnabled(true);
-                setMatchNotice(`${photo.file.name} added to the reference collection.`);
-              }} />
-          </div>
-          <section id="compose" hidden={activeSection !== "#compose"} aria-labelledby="compose-title">
-            <div className="collection-heading">
-              <div><SectionLabel>04 / Compose</SectionLabel><h2 id="compose-title">Compose</h2></div>
-            </div>
-            <p className="analysis-status">Grid composition is upcoming.</p>
-          </section>
         </div>
       </div>
-      <SiteFooter><span>Chromatic Studio</span><span>Local browser session</span></SiteFooter>
     </main>
   );
 }

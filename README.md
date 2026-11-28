@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Next.js. The landing page links to the studio at `/studio/`. Add JPEG, PNG, or WebP files by browsing or dropping them onto the contact sheet upload area. Choose **Analyze collection** to see palettes, brightness, saturation, tonal contrast, and a cool–warm proxy. Open **Match** to upload and rank separate candidates, inspect their compatibility with the analyzed reference collection, adjust the six metric weights, or move a candidate into the collection. Photos, analysis, and preferences stay in the browser session.
+Open the local URL printed by Next.js. The landing page links to the studio at `/studio/`. Add JPEG, PNG, or WebP files by browsing or dropping them onto the contact sheet upload area. Choose **Analyze collection** to see palettes, brightness, saturation, tonal contrast, and a cool–warm proxy. Open **Match** to upload and rank separate candidates, inspect their compatibility with the analyzed reference collection, adjust the six metric weights, or move a candidate into the collection. Photos, analysis, and preferences are saved locally in this browser on this device. Use **Local data → Clear all workspace data** to remove both photo sets and reset Studio preferences. **Clear collection** only clears the references.
 
 ```sh
 npm run lint
@@ -35,5 +35,7 @@ npm install --prefix /tmp/chromatic-browser --cache /tmp/chromatic-npm playwrigh
 PLAYWRIGHT_MODULE=/tmp/chromatic-browser/node_modules/playwright-core/index.mjs \
   CHROMIUM_PATH=/usr/bin/chromium node --test tests/studio.browser.mjs
 ```
+
+Set `STUDIO_SCREENSHOT_DIR` when running the Chromium test to capture the populated workspaces at desktop and phone sizes.
 
 See [PROJECT.md](PROJECT.md) for the architecture and roadmap and [DESIGN.md](DESIGN.md) for the visual system.

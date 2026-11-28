@@ -1,6 +1,6 @@
 # Chromatic
 
-**Status** — Phase 3 implements browser-only aesthetic matching and candidate ranking. Phase 2 is deployed on Vercel.
+**Status** — Phase 3.5 refines Studio density and adds browser-local workspace persistence. Phase 2 is deployed on Vercel.
 
 **Deadline** — Wednesday, December 2, 2026, at 11:59 PM Eastern time.
 
@@ -18,7 +18,7 @@ Before Phase 1, the checkout had a README, a Node-oriented `.gitignore` with Nex
 | Canvas 2D and Web Workers | Decode and downsample locally using browser APIs. Transfer the small pixel buffer to a dedicated worker for feature extraction and optimization. Use ordinary Canvas 2D for readback so worker-side canvas support is optional. |
 | Vercel | Suitable for eventual static hosting. A local production demo is sufficient for the MVP deadline. Keep user photos outside the hosting and image optimization pipeline. |
 
-Use Next.js, React, TypeScript, Tailwind, and browser APIs. Reuse scaffold tooling for verification where practical. Do not add a numerical library, external AI API, database, authentication, analytics, or photo persistence. User files, previews, derived metrics, and settings live in session memory. The browser may fetch application assets. Photo bytes, metadata, previews, and computed features must never be sent to a server.
+Use Next.js, React, TypeScript, Tailwind, and browser APIs. Reuse scaffold tooling for verification where practical. Do not add a numerical library, external AI API, database, authentication, analytics, or photo persistence. User files, previews, derived metrics, and settings live in browser memory and persist in origin-scoped IndexedDB. The browser may fetch application assets. Photo bytes, metadata, previews, and computed features must never be sent to a server.
 
 ```text
 src/
@@ -38,11 +38,21 @@ src/
 tests/                         Algorithm fixtures and invariants
 ```
 
-The collection hook owns local files, preview URLs, downsampled sRGB buffers, and cached analysis outcomes keyed by the imported photo IDs. The Canvas adapter draws the original image separately at 128 pixels for analysis and up to 640 pixels for display. Starting analysis sends one transferable RGBA copy at a time to a dedicated worker. Collection changes keep completed results and analyze only newly added photographs. Removing a pending photograph cancels its job and stale results cannot reinsert deleted photos. The Studio shell keeps both photo sets, the shared worker, analysis results, and match controls in memory across the four fragment-addressable views. Collection and candidate imports use the same ingestion hook with separate state. Promotion transfers ownership of a candidate's ID, preview URL, pixel sample, and any cached analysis outcome to the reference collection. Only successful reference analyses feed the collection profile. Reload clears the collection and its cache. The collection profile clusters at most 120 weighted centroids on the main thread.
+The collection hook owns local files, preview URLs, downsampled sRGB buffers, and cached analysis outcomes keyed by the imported photo IDs. The Canvas adapter draws the original image separately at 128 pixels for analysis and up to 640 pixels for display. Starting analysis sends one transferable RGBA copy at a time to a dedicated worker. Collection changes keep completed results and analyze only newly added photographs. Removing a pending photograph cancels its job and stale results cannot reinsert deleted photos. The Studio shell keeps both photo sets, the shared worker, analysis results, and match controls in memory across the four fragment-addressable views. Collection and candidate imports use the same ingestion hook with separate state. Promotion transfers ownership of a candidate's ID, preview URL, pixel sample, and any cached analysis outcome to the reference collection. Only successful reference analyses feed the collection profile. Reload restores the saved collection and compatible analysis cache. The collection profile clusters at most 120 weighted centroids on the main thread.
 
 Next.js uses webpack for development and production builds. With the current Next.js lockfile, Turbopack emitted the worker URL as raw TypeScript, whereas webpack bundles the worker and its imports into exported JavaScript. Both routes remain static.
 
 Use a photo-first workspace with a dominant three-column contact sheet and a compact inspector for identity, fit, and preferences. Use restrained editorial typography, neutral surfaces, prominent palette swatches, and readable metric labels. Keep the grid at three columns on narrow screens and move the inspector below it. Use labeled buttons and keyboard-operable slot controls. A consistent crop belongs to the grid preview. Analyze the entire photo.
+
+## Local workspace storage
+
+The Studio opens the `chromatic-studio` IndexedDB database during client initialization. Schema version 1 has a photo store keyed by stable photo ID and a single workspace manifest that holds ordered reference and candidate IDs and preferences. Each photo record includes the original file and its metadata, dimensions, a generated preview blob, the downsampled RGBA sample, and a versioned analysis result. Studio reconstructs preview object URLs from the stored blobs and releases those URLs on removal, clearing, or unmount.
+
+A read-write transaction updates changed records, removes deleted records, and commits the manifest together. Promotion edits the two ordered lists without duplicating the underlying photo record. Writes are serialized in each tab. The manifest revision prevents an older tab from overwriting changes saved by another tab. Reload that tab to resume saving with the latest data.
+
+Bump the database schema version for record migrations. Bump the analysis cache version when analysis outputs or worker algorithms change. Restoration retains the photos and schedules replacement analyses for incompatible results. If sampling changes, migrate or regenerate the stored RGBA from the original file as part of that upgrade.
+
+Storage is scoped to the browser profile and origin. Redeployments at the same origin can restore the workspace. Different domains, including Vercel preview URLs, use separate storage. Private browsing, browser storage eviction, or clearing site data can remove saved work. Quota errors and unavailable storage leave Studio usable in memory and show a status message. Recent changes can be lost if the page closes before a save commits. This storage does not require an account, server API, or deployed database.
 
 ## Mathematical specification
 
@@ -116,7 +126,7 @@ Initialize from the current valid order. Sample two distinct unlocked positions 
 
 MVP completion means local import and removal, four metrics and dominant colors, collection identity, candidate fit with a component breakdown, six feature weights and one grid preference, a three-column grid, explicit moves and locks, and annealing with a before/after objective. Use a small curated or synthetic fixture set for verification. If time slips, ship the local demo with the core workflow and defer deployment and optional polish.
 
-Stretch scope includes Vercel deployment, export, local saved sessions, drag-and-drop reordering, presets, and crop-aware or composition-aware grid objectives.
+Stretch scope includes Vercel deployment, export, drag-and-drop reordering, presets, and crop-aware or composition-aware grid objectives.
 
 ## Phase 2 verification
 

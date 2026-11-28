@@ -14,19 +14,23 @@ Chromatic is a computational creative direction platform. Its tagline is “The 
 | Line | `#AAA99E` | Dividers, metadata rules, and upload boundary |
 | Muted ink | `#54544D` | Secondary copy and annotations |
 
-Tailwind theme tokens and CSS variables live in `src/app/globals.css`. Both routes share a fluid outer gutter and a maximum editorial frame width. Use one-pixel rules, square corners, and flat surfaces. Preserve generous space between sections.
+Tailwind theme tokens and CSS variables live in `src/app/globals.css`. The landing page uses a fluid outer gutter and a maximum editorial frame width. Studio uses smaller gutters and takes the available width. Both routes use one-pixel rules, square corners, and flat surfaces.
 
 ## Typography and composition
 
 Use the system Helvetica/Arial stack for uppercase display and the system monospace stack for navigation, indices, and metadata. Display type uses tight tracking and compressed line height. Keep reading copy in sentence case with a short measure. No network fonts are needed.
 
-The wordmark spans the landing frame. The tagline and action sit beside the dark figure plate on desktop and stack above it on phones. The plate is original SVG artwork derived from trigonometric curves and is labeled as an illustration. The Analyze, Compare, and Compose studies introduce the studio tools. The studio shows a three-column contact sheet at every supported width, with responsive section navigation. A fixed 4:3 preview frame crops thumbnails visually while the file dimensions remain visible in metadata.
+The wordmark spans the landing frame. The tagline and action sit beside the dark figure plate on desktop and stack above it on phones. The plate is original SVG artwork derived from trigonometric curves and is labeled as an illustration. The Analyze, Compare, and Compose studies introduce the studio tools.
 
-## Shared patterns
+## Studio workspace
 
-- `SiteHeader`, `SiteFooter`, `SectionLabel`, and `StudioLink` share the editorial frame and language across routes.
-- The `.action` classes provide rectangular primary and secondary controls with distinct disabled and focus states. Use links for navigation and buttons for actions.
-- The drop zone pairs drag-and-drop with a keyboard-accessible file picker. Use live status for import progress, an alert for import errors, and per-photo removal labels.
-- The Studio index opens one view at a time. Compose shows its upcoming status. The Analysis workspace uses proportional palette strips, shared metric axes with one tick per photograph, and a Lab scatter plot with marker area proportional to color weight. Use rules and spacing to group these figures. Keep technical annotations tied to real data or explicitly labeled illustrations.
-- Match uses photo-led ranking rows with large cobalt scores, paired palette strips, and expandable score breakdowns. A dashed upload panel and thin rules distinguish controls from results. The ranking stacks on narrow screens.
-- Limit motion to brief fades and state transitions. Respect reduced-motion preferences.
+- Use a compact application header and a narrow, sticky desktop navigation rail. On small screens, put the workspace links in a row above the content. Preserve the landing page’s oversized wordmark, figure, and editorial spacing.
+- Prefer concise titles, closely grouped controls, and thin rules. Keep body copy and control labels readable at 100% browser zoom. Use 1440 × 900 and 1280 × 800 as desktop review sizes and check the three workspaces at phone widths.
+- Keep the contact sheet prominent. Collapse the drag-and-drop target after the first import. Keep add, clear, and analysis actions near the sheet. Compact view shows more thumbnails on desktop and Large shows bigger previews. Keep three columns on phones with different crop heights. Use filenames and dimensions as secondary metadata.
+- Place palette swatches, the plain-English collection insight, and metric distributions alongside the labeled CIELAB plot on desktop. Keep mean and spread visible on each metric row and show one tick per photograph. Plot marker area represents color weight. Use expandable photo measurements and methodology for further inspection.
+- Put ranked candidate images and cobalt scores at the center of Match. Keep the reference palette and weight sliders in a sticky right-side panel on wide screens. Collapse the sliders behind a labeled control on narrow screens. Offer a compact gallery and a comparison layout with side-by-side image and details when space permits. Candidate inspectors show paired palettes, component scores, and their explanation. Keep promotion and removal available in either view.
+- Keep buttons and links visibly focusable. Use live status for imports and storage operations, alerts for import errors, and named removal buttons. Ask for confirmation before clearing local data. Limit motion to brief state transitions and respect reduced-motion preferences.
+
+## Local data
+
+Studio discloses local storage in the application shell and in the Local data menu on small screens. Restore the user’s last workspace and views on load. Honor a workspace link that includes a section. Show restoration and storage failures near the workspace without shifting the rankings while weight changes are saved. Clear Collection removes references. Clear All Workspace Data removes references, candidates, and their analyses and resets preferences.

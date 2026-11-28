@@ -1,4 +1,3 @@
-import { SectionLabel } from "@/components/editorial";
 import { METRICS, type CollectionProfile, type Metric, type PhotoAnalysis } from "@/domain/analysis";
 import { Palette, share } from "./palette-strip";
 import type { Photo } from "./use-collection";
@@ -113,7 +112,7 @@ export function AnalysisWorkspace({ photos, profile, enabled, pending, start, re
   return (
     <section id="analysis" className="analysis-workspace" aria-labelledby="analysis-title" tabIndex={-1}>
       <div className="collection-heading">
-        <div><SectionLabel>02 / Analysis</SectionLabel><h2 id="analysis-title">Visual DNA</h2></div>
+        <h2 id="analysis-title">Visual DNA</h2>
       </div>
       <div className="analysis-status">
         <p role="status">
@@ -125,19 +124,21 @@ export function AnalysisWorkspace({ photos, profile, enabled, pending, start, re
         {errors > 0 && !pending && <button className="action action-secondary" type="button" onClick={retry}>Retry unavailable</button>}
       </div>
       {profile && <>
-        <section className="collection-palette" aria-labelledby="palette-title">
-          <h3 id="palette-title">Collection palette</h3>
-          <Palette colors={profile.palette} large />
-        </section>
-        <p className="collection-insight">{collectionInsight(profile)}</p>
         <div className="analysis-figures">
-          <MetricDistributions profile={profile} analyses={analyses} />
+          <div className="analysis-overview">
+            <section className="collection-palette" aria-labelledby="palette-title">
+              <h3 id="palette-title">Collection palette</h3>
+              <Palette colors={profile.palette} large />
+              <p className="collection-insight">{collectionInsight(profile)}</p>
+            </section>
+            <MetricDistributions profile={profile} analyses={analyses} />
+          </div>
           <ColorScatter analyses={analyses} />
         </div>
       </>}
       {enabled && photos.length > 0 && (
-        <section className="analysis-photos" aria-labelledby="photo-analysis-title">
-          <h3 id="photo-analysis-title">By photograph</h3>
+        <details className="analysis-photos">
+          <summary>By photograph · {photos.length}</summary>
           <ul className="contact-sheet">
             {photos.map(({ id, file, url, result }) => (
               <li key={id}>
@@ -161,7 +162,7 @@ export function AnalysisWorkspace({ photos, profile, enabled, pending, start, re
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       )}
       <Methodology />
     </section>
