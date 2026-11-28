@@ -1,0 +1,24 @@
+--- a/src/domain/fingerprint.ts
++++ b/src/domain/fingerprint.ts
+@@ -87,10 +87,17 @@
+       const bend = Math.sin(t * Math.PI * frequency + phase)
+         + 0.5 * shoulder * Math.cos(t * 2.2) * taper;
+       const sweep = t * reach + 96 * Math.sin(Math.PI * t + phase) * taper * shoulder;
+-      particles[j] = 600 + sweep + offsetX * (0.6 + 0.4 * taper)
+-        + radius * Math.sin(twist) * 0.83;
+-      particles[j + 1] = 260 + bend * lift + offsetY * (0.65 + 0.35 * taper)
+-        + radius * fold + 22 * taper * across * across * Math.sin(twist);
++      // Layer radial folds across projected, overlapping swatch volumes.
++      const longitude = Math.PI * (t + 1);
++      const layer = 0.79 + 0.18 * Math.cos(across * Math.PI * 3);
++      const contour = layer * (1 + 0.22 * Math.sin(longitude * 3 + phase));
++      const spineX = offsetX * 2.4 + 4 * (lightness - center[0]);
++      const spineY = offsetY * 1.23 + 29 * Math.sin(spineX / 93 + phase);
++      const shell = (85 + 242 * Math.sqrt(proportion)) * contour;
++      particles[j] = 600 + spineX + Math.cos(longitude) * shell
++        + across * (24 + dispersion) + 0.7 * Math.sin(longitude) * lift;
++      particles[j + 1] = 260 + spineY + Math.sin(longitude) * shell * (0.34 + 0.22 * spread)
++        + across * breadth * 0.42;
+       // A small mark encodes the back of a fold and a stronger mark its crest.
+       particles[j + 2] = 0.64 + random() ** 2 * 1.5 + 0.62 * (1 + fold) / 2;
+     }

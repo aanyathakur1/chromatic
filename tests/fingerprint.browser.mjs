@@ -52,7 +52,7 @@ test("sample photos drive the fingerprint, interactive map and deterministic exp
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(studio);
     await navigation(page, "Analysis");
-    assert.equal(await page.getByRole("button", { name: "Artwork PNG" }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: "Export artwork" }).count(), 0);
     await navigation(page, "Collection");
 
     for (const [index, name] of samples.entries()) {
@@ -74,51 +74,69 @@ test("sample photos drive the fingerprint, interactive map and deterministic exp
 
     const nameInput = page.getByLabel("Collection name");
     await nameInput.fill("Studio proof / 06");
-    const artwork = await png(page, "Artwork PNG");
-    const poster = await png(page, "Poster PNG");
+    const artwork = await png(page, "Export artwork");
+    const poster = await png(page, "Export poster");
     assert.deepEqual(dimensions(artwork), [2400, 1040]);
     assert.deepEqual(dimensions(poster), [2400, 2800]);
     assert.deepEqual(await timings(page), initial);
-    const outputPixels = await page.evaluate(async (encoded) => {
-      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${encoded}`)).blob());
+    const fidelity = await page.evaluate(async ([artwork, poster]) => {
       const canvas = document.createElement("canvas");
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(bitmap, 0, 0);
-      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      let colored = 0;
-      for (let i = 0; i < pixels.length; i += 4) {
-        if (pixels[i] !== 237 || pixels[i + 1] !== 237 || pixels[i + 2] !== 231) colored++;
+      canvas.width = 240;
+      canvas.height = 104;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      async function read(encoded, crop) {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${encoded}`)).blob());
+        ctx.drawImage(bitmap, ...crop, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
       }
-      return colored;
-    }, artwork.toString("base64"));
-    assert.ok(outputPixels > 5000);
+      const art = await read(artwork, [0, 0, 2400, 1040]);
+      const mounted = await read(poster, [120, 665, 2160, 936]);
+      let colored = 0;
+      let error = 0;
+      for (let i = 0; i < art.length; i += 4) {
+        if (art[i] !== art[0] || art[i + 1] !== art[1] || art[i + 2] !== art[2]) colored++;
+        error += Math.abs(art[i] - mounted[i]) + Math.abs(art[i + 1] - mounted[i + 1]) + Math.abs(art[i + 2] - mounted[i + 2]);
+      }
+      return { colored, error: error / (art.length * 0.75) };
+    }, [artwork, poster].map((buffer) => buffer.toString("base64")));
+    assert.ok(fidelity.colored > 4000);
+    assert.ok(fidelity.error < 3, `Artwork and poster plate mean pixel error: ${fidelity.error}`);
 
     const map = page.locator(".scatter-sheet");
-    const photoSelect = map.getByLabel("Photograph view");
+    const picker = map.getByRole("group", { name: "Photograph view" });
+    const allPhotos = picker.getByRole("button", { name: "All photographs" });
     const detail = map.getByRole("status");
     const dots = map.locator(".scatter-control");
     const count = await dots.count();
     assert.ok(count >= 6);
     await dots.first().focus();
-    assert.match(await detail.innerText(), /#[\da-f]{6}.+collection weight/i);
-    const source = (await detail.innerText()).match(/of (.+?\.jpg)/)[1];
+    assert.match(await detail.innerText(), /#[\da-f]{6}[\s\S]+collection weight/i);
+    await dots.first().press("ArrowRight");
+    assert.equal(await dots.nth(1).getAttribute("tabindex"), "0");
+    assert.equal(await dots.first().getAttribute("tabindex"), "-1");
+    const source = (await detail.innerText()).match(/Photograph (\d+)/)[1];
+    const sourceButton = picker.getByRole("button", { name: `Photograph ${source}`, exact: true });
+    const detailPhoto = map.getByRole("img", { name: `Source photograph ${source}` });
+    assert.equal(await detailPhoto.getAttribute("src"), await sourceButton.locator("img").getAttribute("src"));
     await map.getByRole("button", { name: "Show source photograph" }).click();
-    assert.match(await photoSelect.locator("option:checked").textContent(), new RegExp(source.replace(".", "\\.")));
+    assert.equal(await sourceButton.getAttribute("aria-pressed"), "true");
+    assert.equal(await sourceButton.evaluate(el => el === document.activeElement), true);
     assert.ok(await dots.count() < count);
-    assert.doesNotMatch(await detail.innerText(), /collection weight/);
-    assert.equal(await dots.first().getAttribute("tabindex"), "0");
-    await photoSelect.selectOption("");
+    assert.match(await detail.innerText(), /collection weight/);
+    await map.getByText("Color Map technical details", { exact: true }).click();
+    assert.match(await map.locator("details").innerText(), /a\* -?[\d.]+ · b\* -?[\d.]+/);
+    await allPhotos.click();
+    // Move over an exposed dot so the preview comes from a real pointer hit.
     await dots.last().hover();
     assert.match(await detail.innerText(), /collection weight/);
-    await photoSelect.selectOption({ index: 1 });
-    await photoSelect.selectOption("");
+    await picker.getByRole("button", { name: "Photograph 1", exact: true }).click();
+    assert.equal(await dots.count(), 5);
+    await allPhotos.click();
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    const last = dots.last();
-    const hit = last.locator("circle").last();
+    const hit = dots.last().locator("circle").last();
     await hit.scrollIntoViewIfNeeded();
     const bounds = await hit.boundingBox();
     await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
@@ -130,17 +148,17 @@ test("sample photos drive the fingerprint, interactive map and deterministic exp
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     }
     await page.setViewportSize({ width: 390, height: 844 });
-    assert.deepEqual(await png(page, "Artwork PNG"), artwork);
-    assert.deepEqual(await png(page, "Poster PNG"), poster);
+    assert.deepEqual(await png(page, "Export artwork"), artwork);
+    assert.deepEqual(await png(page, "Export poster"), poster);
 
     const renamed = "Another collection";
     await nameInput.fill(renamed);
-    assert.deepEqual(await png(page, "Artwork PNG"), artwork);
-    assert.notDeepEqual(await png(page, "Poster PNG"), poster);
+    assert.deepEqual(await png(page, "Export artwork"), artwork);
+    assert.notDeepEqual(await png(page, "Export poster"), poster);
     await page.reload();
     await page.getByText("6 of 6 photographs analyzed.").waitFor();
     assert.equal(await nameInput.inputValue(), renamed);
-    assert.deepEqual(await png(page, "Artwork PNG"), artwork);
+    assert.deepEqual(await png(page, "Export artwork"), artwork);
     if (screenshotDir) {
       await page.locator(".fingerprint-sheet").screenshot({ path: join(screenshotDir, "fingerprint-mobile.png") });
     }
@@ -196,6 +214,51 @@ test("sample replacement preserves photo sets on cancel or load failure and prof
     const max = await timings(page);
     assert.ok(max.generation >= 0 && max.draw >= 0);
     console.log("Fingerprint Chromium · 24 references", JSON.stringify(max));
+  } finally {
+    await browser.close();
+  }
+});
+
+
+test("coincident centers remain independently inspectable by keyboard and touch", async () => {
+  const browser = await chromium.launch({ executablePath, args: ["--no-sandbox"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 320, height: 720 }, hasTouch: true });
+    await page.goto(studio);
+    const encoded = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 16;
+      const context = canvas.getContext("2d");
+      context.fillStyle = "#efefef";
+      context.fillRect(0, 0, 16, 16);
+      return canvas.toDataURL().split(",")[1];
+    });
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Add photographs", exact: true }).click();
+    await (await chooser).setFiles(["one.png", "two.png"].map((name) => ({
+      name, mimeType: "image/png", buffer: Buffer.from(encoded, "base64"),
+    })));
+    await page.getByRole("link", { name: "Analyze collection", exact: true }).click();
+    await page.getByText("2 of 2 photographs analyzed.").waitFor();
+    const map = page.locator(".scatter-sheet");
+    const dots = map.locator(".scatter-control");
+    assert.equal(await dots.count(), 2);
+    for (const coord of ["cx", "cy", "r"]) {
+      assert.equal(await dots.first().locator(".scatter-point").getAttribute(coord),
+        await dots.last().locator(".scatter-point").getAttribute(coord));
+    }
+    const detail = map.getByRole("status");
+    await dots.first().focus();
+    assert.match(await detail.innerText(), /Photograph 1[\s\S]+50.0% collection weight/);
+    await dots.first().press("ArrowRight");
+    assert.match(await detail.innerText(), /Photograph 2/);
+    await map.getByLabel("Inspect a plotted color").selectOption({ index: 1 });
+    assert.match(await detail.innerText(), /Photograph 1/);
+    await map.getByRole("button", { name: "Photograph 2", exact: true }).tap();
+    assert.equal(await dots.count(), 1);
+    const point = dots.first().locator("circle").last();
+    await point.tap();
+    assert.match(await detail.innerText(), /Photograph 2[\s\S]+50.0% collection weight/);
   } finally {
     await browser.close();
   }
