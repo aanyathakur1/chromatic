@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { formatBytes, MAX_PHOTOS } from "@/domain/collection";
-import { useCollection } from "./use-collection";
+import { useCollection, type Photo } from "./use-collection";
 import { useWorkspaceStorage } from "./use-workspace-storage";
 import { useAnalysis } from "./use-analysis";
 import { collectionProfile } from "@/domain/analysis";
@@ -12,6 +12,7 @@ import { MatchWorkspace } from "./match-workspace";
 import { ComposeWorkspace } from "./compose-workspace";
 import { EMPTY_COMPOSITION, reconcileLayout } from "@/domain/composition-layout";
 import { COMPOSITION_MODES, type CompositionMode } from "@/domain/composition";
+import { DEFAULT_COMPOSE_DISPLAY, restoreComposeDisplay, restoreMatchPreset, type MatchPreference } from "@/domain/studio-preferences";
 import { AnalysisWorkspace } from "./analysis-workspace";
 
 const sections = ["Collection", "Analysis", "Match", "Compose"];
@@ -22,11 +23,38 @@ function subscribeToHash(change: () => void) {
   return () => window.removeEventListener("hashchange", change);
 }
 
+const ContactSheet = memo(function ContactSheet({ photos, compactPhotos, removePhoto }: {
+  photos: Photo[];
+  compactPhotos: boolean;
+  removePhoto: (id: string) => void;
+}) {
+  return (
+    <ul className={`contact-sheet collection-sheet${compactPhotos ? " photo-compact" : " photo-large"}`} aria-label="Photographic contact sheet">
+      {photos.map(({ id, file, url, width, height }, index) => (
+        <li key={id}>
+          <div className="photo-frame">
+            {/* Native images keep browser-local blob URLs out of the Next.js image pipeline. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={url} alt={file.name} loading={index < 6 ? "eager" : "lazy"} />
+            <button className="remove-photo" aria-label={`Remove ${file.name}`} type="button" onClick={() => removePhoto(id)}>×</button>
+          </div>
+          <div className="photo-caption">
+            <span className="mono photo-dimensions">{String(index + 1).padStart(2, "0")} / {width} × {height}</span>
+            <span className="photo-name" title={file.name}>{file.name}</span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+});
+
 export function CollectionWorkspace() {
   const reference = useCollection();
   const { photos, errors, progress, addFiles, removePhoto, clearCollection, retryAnalysis } = reference;
   const candidates = useCollection(MAX_PHOTOS, "Candidate");
   const [weights, setWeights] = useState(DEFAULT_WEIGHTS);
+  const [matchPreset, setMatchPreset] = useState<MatchPreference>("Balanced");
+  const [composeDisplay, setComposeDisplay] = useState(DEFAULT_COMPOSE_DISPLAY);
   const [detailedMatch, setDetailedMatch] = useState(false);
   const [weightsOpen, setWeightsOpen] = useState(false);
   const [matchNotice, setMatchNotice] = useState("");
@@ -78,6 +106,8 @@ export function CollectionWorkspace() {
     const settings = restored.preferences;
     setAnalysisEnabled(Boolean(settings?.analysisEnabled || restored.hasStaleReferences));
     if (!settings) return;
+    setMatchPreset(restoreMatchPreset(settings.weights, settings.matchPreset));
+    setComposeDisplay(restoreComposeDisplay(settings.composeDisplay));
     setWeights(settings.weights);
     setCompactPhotos(settings.compactPhotos ?? (settings.largePhotos === false));
     if (settings.composition) {
@@ -93,9 +123,9 @@ export function CollectionWorkspace() {
     }
   }, [restoreCandidates, restoreReference]);
   const preferences = useMemo(() => ({
-    weights, analysisEnabled, compactPhotos, detailedMatch, weightsOpen, section: activeSection,
+    weights, matchPreset, composeDisplay, analysisEnabled, compactPhotos, detailedMatch, weightsOpen, section: activeSection,
     composition: { ...composition.layout, mode },
-  }), [weights, analysisEnabled, compactPhotos, detailedMatch, weightsOpen, activeSection, composition.layout, mode]);
+  }), [weights, matchPreset, composeDisplay, analysisEnabled, compactPhotos, detailedMatch, weightsOpen, activeSection, composition.layout, mode]);
   const { ready, status } = useWorkspaceStorage(photos, candidates.photos, preferences, restoreWorkspace);
   const [confirmAll, setConfirmAll] = useState(false);
 
@@ -103,6 +133,8 @@ export function CollectionWorkspace() {
     clearCollection();
     candidates.clearCollection();
     setWeights(DEFAULT_WEIGHTS);
+    setMatchPreset("Balanced");
+    setComposeDisplay(DEFAULT_COMPOSE_DISPLAY);
     setAnalysisEnabled(false);
     setCompactPhotos(false);
     setComposition(EMPTY_COMPOSITION);
@@ -117,6 +149,22 @@ export function CollectionWorkspace() {
     window.dispatchEvent(new HashChangeEvent("hashchange"));
     requestAnimationFrame(() => dataButton.current?.focus());
   }
+
+  const startAnalysis = useCallback(() => setAnalysisEnabled(true), []);
+  const retryReference = useCallback(() => {
+    setAnalysisEnabled(true);
+    retryAnalysis();
+  }, [retryAnalysis]);
+  const { transferPhoto } = candidates;
+  const { receivePhoto } = reference;
+  const promote = useCallback((photo: Parameters<typeof receivePhoto>[0]) => {
+    if (!transferPhoto(photo.id, receivePhoto)) {
+      setMatchNotice("The reference collection is full.");
+      return;
+    }
+    setAnalysisEnabled(true);
+    setMatchNotice(`${photo.file.name} added to the reference collection.`);
+  }, [receivePhoto, transferPhoto]);
 
   const canAdd = !progress && photos.length < MAX_PHOTOS;
   const totalBytes = photos.reduce((sum, photo) => sum + photo.file.size, 0);
@@ -236,47 +284,20 @@ export function CollectionWorkspace() {
                   </a>
                 </div>
               )}
-              {photos.length > 0 && (
-                <ul className={`contact-sheet collection-sheet${compactPhotos ? " photo-compact" : " photo-large"}`} aria-label="Photographic contact sheet">
-                  {photos.map(({ id, file, url, width, height }, index) => (
-                    <li key={id}>
-                      <div className="photo-frame">
-                        {/* Native images keep browser-local blob URLs out of the Next.js image pipeline. */}
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={url} alt={file.name} loading={index < 6 ? "eager" : "lazy"} />
-                        <button className="remove-photo" aria-label={`Remove ${file.name}`} type="button" onClick={() => removePhoto(id)}>×</button>
-                      </div>
-                      <div className="photo-caption">
-                        <span className="mono photo-dimensions">{String(index + 1).padStart(2, "0")} / {width} × {height}</span>
-                        <span className="photo-name" title={file.name}>{file.name}</span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              {photos.length > 0 && <ContactSheet photos={photos} compactPhotos={compactPhotos} removePhoto={removePhoto} />}
             </section>
             <div hidden={activeSection !== "#analysis"}>
               <AnalysisWorkspace photos={photos} profile={profile} enabled={enabled} pending={Boolean(pending)}
-                start={() => setAnalysisEnabled(true)} retry={retryAnalysis} />
+                start={startAnalysis} retry={retryAnalysis} />
             </div>
             <div hidden={activeSection !== "#match"}>
               <MatchWorkspace candidates={candidates} profile={profile} referenceCount={photos.length}
-                referencePending={Boolean(pending || progress)} retryReference={() => {
-                  setAnalysisEnabled(true);
-                  retryAnalysis();
-                }} weights={weights} setWeights={setWeights} notice={matchNotice}
-                detailedView={detailedMatch} setDetailedView={setDetailedMatch} weightsOpen={weightsOpen} setWeightsOpen={setWeightsOpen}
-                promote={(photo) => {
-                  if (!candidates.transferPhoto(photo.id, reference.receivePhoto)) {
-                    setMatchNotice("The reference collection is full.");
-                    return;
-                  }
-                  setAnalysisEnabled(true);
-                  setMatchNotice(`${photo.file.name} added to the reference collection.`);
-                }} />
+                referencePending={Boolean(pending || progress)} retryReference={retryReference} weights={weights} setWeights={setWeights} preset={matchPreset}
+                setPreset={setMatchPreset} notice={matchNotice} detailedView={detailedMatch} setDetailedView={setDetailedMatch}
+                weightsOpen={weightsOpen} setWeightsOpen={setWeightsOpen} promote={promote} />
             </div>
             {ready && activeSection === "#compose" && <ComposeWorkspace photos={photos} history={composition}
-              setHistory={setComposition} mode={mode} setMode={setMode} releaseNotice={releaseNotice}
+              setHistory={setComposition} mode={mode} setMode={setMode} display={composeDisplay} setDisplay={setComposeDisplay} releaseNotice={releaseNotice}
               retryAnalysis={retryAnalysis} />}
           </div>
         </div>

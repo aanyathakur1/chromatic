@@ -1,6 +1,6 @@
 # Chromatic
 
-**Status** — Phase 4 adds persistent Compose layouts, a simulated annealing worker, and the restored editorial Contact Sheet.
+**Status** — Phase 5A adds Compose viewing modes and PNG export, Match presets, and Studio usability refinements.
 
 **Deadline** — Wednesday, December 2, 2026, at 11:59 PM Eastern time.
 
@@ -66,7 +66,7 @@ Support browser-decodable JPEG, PNG, and WebP. The Studio supports up to 24 refe
 - **Brightness** is alpha-weighted mean CIELAB lightness, divided by 100.
 - **Saturation** is alpha-weighted mean HSV saturation computed from encoded sRGB. For a pixel with maximum channel value zero, saturation is zero.
 - **Contrast** is the alpha-weighted 90th minus 10th percentile of Lab lightness, divided by 100. This measures tonal spread and limits the impact of isolated highlights and shadows.
-- **Warmth** is the alpha-weighted mean Lab b*, with negative values toward blue and positive values toward yellow. Label it “Cool–warm” and explain that it is a color appearance proxy. Physical color temperature in kelvin cannot be recovered reliably from arbitrary edited photographs.
+- **Warmth** is the alpha-weighted mean Lab b*, with negative values toward blue and positive values toward yellow. Label it “Warmth” and explain that it is a color appearance proxy. Physical color temperature in kelvin cannot be recovered reliably from arbitrary edited photographs.
 
 ### 2. Per-photo palette and collection identity
 
@@ -121,15 +121,22 @@ Means over empty sets are zero. Each loss is normalized to [0, 1]. Component sco
 | --- | ---: | ---: | ---: | ---: |
 | Cohesive | 0.00 | 80% | 15% | 5% |
 | Balanced | 0.40 | 25% | 60% | 15% |
-| High contrast | 0.75 | 65% | 25% | 10% |
+| Dynamic | 0.75 | 65% | 25% | 10% |
 
-Cohesive favors smooth transitions and can yield blocks of similar photos. Balanced emphasizes distributing features while tolerating larger jumps. High contrast favors strong neighboring differences up to its target, with a cost for overshooting. The targets and weights are heuristic. Palette and tonal statistics omit subject matter, photographic composition, and crop. Symmetric layouts can tie, and the distribution of available photos and locks limits feasible outcomes. Interpret scores within the same collection and mode.
+Cohesive favors smooth transitions and can yield blocks of similar photos. Balanced emphasizes distributing features while tolerating larger jumps. Dynamic favors strong neighboring differences up to its target, with a cost for overshooting. The targets and weights are heuristic. Palette and tonal statistics omit subject matter, photographic composition, and crop. Symmetric layouts can tie, and the distribution of available photos and locks limits feasible outcomes. Interpret scores within the same collection and mode.
 
 #### Simulated annealing
 
 Start from the current order and uniformly sample two distinct unlocked positions for each proposal using the shared seeded PRNG (default seed 42). For proposal index `k = 0..4999`, use `T(k) = 0.02 × (0.0002 / 0.02)^(k / 4999)`. Define `Δ = (proposed score − current score) / 100`. Accept if Δ is nonnegative, otherwise accept with probability `exp(Δ / T)`. Retain the best seen order, preserve the earliest order on ties, and include the starting order in the search record. With fewer than two movable slots or a score of 100, return immediately. The search guarantees no lower returned score and is heuristic about global optimality.
 
-The worker receives only cached analyses, lock indices, mode, and seed. It precomputes distances in O(n²) and evaluates each proposal in O(n) at the three-column cap. It returns the best order, both sets of scores, gain in points, elapsed worker milliseconds, and proposal count. The UI computes the current score from the same objective, terminates canceled or obsolete workers, and uses a before/after toggle to preview the result before committing it. A failed photo analysis leaves manual editing available, with a retry action to enable scoring. Unaccepted proposals and undo history are session state.
+The worker receives only cached analyses, lock indices, mode, and seed. It precomputes distances in O(n²) and evaluates each proposal in O(n) at the three-column cap. It returns the best order, both sets of scores, gain in points, elapsed worker milliseconds, and proposal count. The UI computes the current score from the same objective, terminates canceled or obsolete workers, and automatically opens a side-by-side comparison for review before committing the proposal. A failed photo analysis leaves manual editing available, with a retry action to enable scoring. Unaccepted proposals and undo history are session state.
+
+## Phase 5A behavior
+
+- Compose supports Edit, Preview, and Compare, with the proposal kept in session state. Side-by-side Compare opens after optimization. A saved Compare preference shows the current sheet until a new proposal exists. Users can choose the original or proposal for PNG export in Compare, and Preview exports the sheet it shows. Fit to screen scales the sheet to the viewport, with space for the editing controls.
+- The PNG exporter decodes one original at a time and uses high-quality Canvas resampling and center cover cropping. Its three-column output has up to 1,600 pixels on a cell’s longest edge and up to 4,096 pixels on either sheet axis. Incomplete rows and transparency reveal the paper color. The cropped views and export share an aspect ratio. The existing objectives continue to use full-image analysis.
+- Match applies presets in component order. Balanced uses 40/20/10/10/10/10, Color first 50/30/5/5/5/5, Light & mood 10/10/30/10/30/10, and Vibrancy 20/10/10/45/10/5. Editing any slider selects Custom. The existing normalization, score formulas, and ranking rules still apply.
+- Optional manifest fields store the chosen preset and Compose view, crop, and fit. Schema version 2 and analysis cache version 1 continue to read existing records. Missing view preferences default to Edit, landscape 4:3, and fit off. Missing preset choices are inferred from exact saved slider values. The persisted `highContrast` key displays as Dynamic.
 
 ## Delivery plan
 
@@ -143,7 +150,7 @@ The worker receives only cached analyses, lock indices, mode, and seed. It preco
 
 MVP completion means local import and removal, four metrics and dominant colors, collection identity, candidate fit with a component breakdown, six feature weights and one grid preference, a three-column grid, explicit moves and locks, and annealing with a before/after objective. Use a small curated or synthetic fixture set for verification. If time slips, ship the local demo with the core workflow and defer deployment and optional polish.
 
-Stretch scope includes Vercel deployment, composition export, additional presets, and crop-aware or subject-aware grid objectives.
+Stretch scope includes Vercel deployment, additional presets and crop-aware or subject-aware grid objectives.
 
 ## Phase 2 verification
 
@@ -164,6 +171,38 @@ Stretch scope includes Vercel deployment, composition export, additional presets
 - Lint, standalone type checking, and production static export passed. The export contains static landing and Studio routes with bundled JavaScript workers.
 - All four Chromium 156 integration tests passed against the export. They cover drag and keyboard swaps, locks, cancel and reject, before and after, accept, undo and reset, 24-photo membership changes, version 1 migration, reload and full browser reopening, and layouts from 320 to 1440 CSS pixels. The migrated cached analyses generated no new analysis jobs.
 - On the AMD EPYC 9V74 cloud host, the 24-photo synthetic Chromium fixture completed 5,000 swaps in 48 ms of measured worker time, including objective setup. The timing excludes worker startup, image analysis, and rendering. Browser interaction was verified in Chromium. Other browsers and device performance remain unmeasured.
+
+## Phase 5A performance and verification
+
+Profiled Phase 4 main (`cf8e891`) and Phase 5A production exports on the same AMD EPYC 9V74 cloud host using headless Chromium 156 at 1440 × 900 and normal zoom. Ran each build three times with fresh browser contexts and 3,000 × 2,000 synthetic JPEGs. The six-photo case used six references and six candidates. The maximum case used 24 of each. Restore measured a reload with both sets saved. The table reports medians across runs in milliseconds, with counts labeled explicitly.
+
+| Workflow | Before · 6 | Before · 24 | After · 6 | After · 24 |
+| --- | ---: | ---: | ---: | ---: |
+| Restore saved workspace (navigation to ready) | 137 | 217 | 151 | 227 |
+| IndexedDB restore transaction | 36 | 88 | 37 | 89 |
+| Import reference batch | 976 | 2604 | 930 | 2585 |
+| Analyze imported references | 331 | 909 | 249 | 900 |
+| Import and analyze candidate batch | 822 | 2614 | 727 | 2573 |
+| Original image decode, median per photo | 49 | 29 | 27 | 29 |
+| Analysis worker message round trip, median per photo | 21 | 13 | 14 | 10 |
+| Workspace switch to paint, median | 32 | 32 | 31 | 34 |
+| Weight adjustment to paint, median | 17 | 16 | 17 | 16 |
+| Keyboard-style swap to paint | 31 | 18 | 30 | 28 |
+| Optimize click to proposal | 101 | 165 | 132 | 157 |
+| Compose worker message round trip | 33 | 83 | 39 | 72 |
+| Compose worker runtime | 18 | 62 | 20 | 50 |
+| IndexedDB write during import, median | 13 | 9 | 8 | 9 |
+| IndexedDB write during interactions, median | 2 | 9 | 2 | 2 |
+| Import and analysis long tasks (count) | 5 | 4 | 2 | 8 |
+| Longest import and analysis task | 143 | 167 | 84 | 237 |
+| Import and analysis writes (count) | 27 | 99 | 27 | 99 |
+| Interaction writes (count) | 15 | 14 | 15 | 15 |
+
+The optimizer runtime includes objective setup within the worker. The message round trip also includes worker startup, scheduling, and message delivery. Click-to-proposal includes Playwright action timing and the rendered controls. Analysis worker round trips include message and scheduling overhead. Navigation, sliders, and swaps use frame-based samples in the page. IndexedDB times cover complete transactions. Long-task observations exclude fixture creation and include import and analysis.
+
+Display already used 640-pixel browser-generated previews. The longest main-thread tasks appeared during original-image import and analysis. The maximum case still has variable import stalls, while live weights typically paint within one frame and interaction samples had no long tasks. The import write counts reflect photo ingestion, analysis-result commits, and preference changes. Phase 5A avoids rerendering unchanged workspaces on unrelated state updates, reuses Match ranking across unrelated renders, and memoizes Compose's current score. The measurements show mixed latency changes on this synthetic workload. Image decoding and storage behavior vary by device, and the data do not establish the cause of the reported intermittent slowness.
+
+The 35 Node tests, lint, standalone TypeScript check, and production static export passed. Four Chromium integration tests exercised the exported application at normal zoom from 320 to 1440 CSS pixels. They cover presets and manual weights, lock and move controls, matching crops in Compare, download dimensions and pixel content from the original files, preference and cache restoration, v1 migration, and v2 manifest compatibility. Additional browsers and device performance remain unmeasured.
 
 ## Risks and decisions to review
 

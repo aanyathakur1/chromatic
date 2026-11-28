@@ -89,11 +89,24 @@ test("Studio preserves local photo and match state across views and updates rank
     assert.equal(await candidate("neutral.png").locator(".match-breakdown dd:visible").count(), 6);
 
     const sliders = page.getByRole("slider");
+    const preset = page.getByLabel("Preset", { exact: true });
+    assert.equal(await preset.inputValue(), "Balanced");
+    assert.equal(await page.locator(".match-gallery-palette").count(), 2);
+    for (const [name, values] of [
+      ["Color first", [50, 30, 5, 5, 5, 5]],
+      ["Light & mood", [10, 10, 30, 10, 30, 10]],
+      ["Vibrancy", [20, 10, 10, 45, 10, 5]],
+    ]) {
+      await preset.selectOption(name);
+      assert.deepEqual(await Promise.all((await sliders.all()).map((slider) => slider.inputValue())), values.map(String));
+    }
+    assert.notEqual(await score("neutral.png"), initial);
     for (const [index, slider] of (await sliders.all()).entries()) {
       await slider.press(index === 2 ? "End" : "Home");
     }
     assert.deepEqual(await names(), ["pink.png", "neutral.png"]);
     assert.equal(await score("neutral.png"), 41.3);
+    assert.equal(await preset.inputValue(), "Custom");
     await open(/Compose/);
     await heading("Compose").waitFor();
     await open(/Analysis/);
@@ -205,6 +218,13 @@ test("Studio restores local data across reloads and Chromium restarts", async ()
     await upload("Add candidates", files.slice(4));
     await scoreCards().nth(4).waitFor();
     const sliders = () => page.getByRole("slider");
+    const preset = () => page.getByLabel("Preset", { exact: true });
+    await preset().selectOption("Light & mood");
+    await saved();
+    await page.reload();
+    await scoreCards().nth(4).waitFor();
+    assert.equal(await preset().inputValue(), "Light & mood");
+    assert.equal(await sliders().nth(2).inputValue(), "30");
     await sliders().first().press("Home");
     await compareButton().click();
     assert.equal(await page.locator(".match-breakdown dd:visible").count(), 30);
@@ -212,6 +232,7 @@ test("Studio restores local data across reloads and Chromium restarts", async ()
     await page.reload();
     await scoreCards().nth(4).waitFor();
     assert.equal(await sliders().first().inputValue(), "0");
+    assert.equal(await preset().inputValue(), "Custom");
     assert.equal(await compareButton().getAttribute("aria-pressed"), "true");
     await open(/Collection/);
     assert.equal(await page.getByRole("button", { name: "Large", exact: true }).getAttribute("aria-pressed"), "true");
@@ -237,6 +258,7 @@ test("Studio restores local data across reloads and Chromium restarts", async ()
     await scoreCards().nth(3).waitFor();
     assert.equal(await scoreCards().count(), 4);
     assert.equal(await sliders().first().inputValue(), "0");
+    assert.equal(await preset().inputValue(), "Custom");
     assert.equal(await newWorkerJobs, 0);
     await open(/Collection/);
     await page.getByRole("img", { name: "Study 5.png" }).waitFor();
@@ -294,9 +316,9 @@ test("Studio restores local data across reloads and Chromium restarts", async ()
       }
     }
 
-    await page.getByRole("button", { name: "Metric weights", exact: true }).click();
+    await page.getByRole("button", { name: "What matters to you", exact: true }).click();
     assert.equal(await sliders().count(), 6);
-    await page.getByRole("button", { name: "Metric weights", exact: true }).click();
+    await page.getByRole("button", { name: "What matters to you", exact: true }).click();
     assert.equal(await sliders().count(), 0);
     await open(/Collection/);
     await page.getByRole("button", { name: "Clear collection" }).click();
@@ -391,9 +413,17 @@ test("Compose migrates a version 1 workspace, edits layouts, runs the worker, an
         ctx.fillStyle = `rgb(${rgb.join(" ")})`;
         ctx.fillRect(0, 0, 90, 60);
         const preview = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+        const pixels = ctx.getImageData(0, 0, 90, 60).data;
+        // The saved thumbnail omits these details. Export must read the originals.
+        ctx.fillStyle = "#ff0000";
+        ctx.fillRect(0, 0, 15, 60);
+        ctx.fillRect(75, 0, 15, 60);
+        ctx.fillStyle = "#00ff00";
+        ctx.fillRect(44, 29, 3, 3);
+        const original = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
         const id = String(index + 1);
-        return { id, preview, file: new File([preview], `Frame ${id}.png`, { type: "image/png" }),
-          width: 90, height: 60, pixels: ctx.getImageData(0, 0, 90, 60).data,
+        return { id, preview, file: new File([original], `Frame ${id}.png`, { type: "image/png" }),
+          width: 90, height: 60, pixels,
           analysisVersion: 1, result: { id, analysis: analyses[index] } };
       }));
       await new Promise((resolve, reject) => {
@@ -432,7 +462,7 @@ test("Compose migrates a version 1 workspace, edits layouts, runs the worker, an
     const button = (name) => page.getByRole("button", { name, exact: typeof name === "string" });
     const names = () => page.locator(".compose-sheet img").evaluateAll((images) => images.map((img) => img.alt));
     const saved = () => page.waitForFunction(() => document.querySelector(".workspace-status")?.textContent === "");
-    const gridTracks = (selector) => page.locator(selector).evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length);
+    const gridTracks = (selector) => page.locator(selector).first().evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length);
 
     await page.goto(base + "/studio/");
     await button("Compact").waitFor();
@@ -444,6 +474,7 @@ test("Compose migrates a version 1 workspace, edits layouts, runs the worker, an
     await open("Match");
     await page.locator(".match-score strong").waitFor();
     assert.equal(await page.getByRole("slider").first().inputValue(), "20");
+    assert.equal(await page.getByLabel("Preset", { exact: true }).inputValue(), "Custom");
     await open("Compose");
     await page.getByRole("heading", { name: "Compose", exact: true }).waitFor();
     const collectionOrder = await names();
@@ -470,23 +501,67 @@ test("Compose migrates a version 1 workspace, edits layouts, runs the worker, an
     await page.evaluate(() => { window.pauseComposition = false; });
     await optimize();
     await button("Accept arrangement").waitFor();
-    await button("Reject").click();
+    await button("Reject arrangement").click();
     assert.deepEqual(await names(), initial);
     await optimize();
-    await button("After").waitFor();
-    const after = await names();
+    const originalGrid = page.getByRole("list", { name: "Original arrangement", exact: true });
+    const optimizedGrid = page.getByRole("list", { name: "Optimized arrangement", exact: true });
+    await optimizedGrid.waitFor();
+    const imageNames = (grid) => grid.locator("img").evaluateAll((images) => images.map((img) => img.alt));
+    const after = await imageNames(optimizedGrid);
     assert.notDeepEqual(after, initial);
     assert.equal(after[0], initial[0]);
     assert.equal(after[5], initial[5]);
     assert.deepEqual([...after].sort(), [...initial].sort());
-    await button("Before").click();
+    assert.deepEqual(await imageNames(originalGrid), initial);
+    const frame = async (grid) => grid.locator(".photo-frame").first().boundingBox();
+    const beforeFrame = await frame(originalGrid);
+    const afterFrame = await frame(optimizedGrid);
+    assert.ok(Math.abs(beforeFrame.width - afterFrame.width) < 1 && Math.abs(beforeFrame.height - afterFrame.height) < 1);
+    assert.equal(beforeFrame.y, afterFrame.y);
+    assert.equal(await page.locator(".compose-caption").count(), 0);
+    await button("Preview").click();
+    await page.getByLabel("Preview arrangement").selectOption("Original");
     assert.deepEqual(await names(), initial);
-    await button("After").click();
+    await page.getByLabel("Preview arrangement").selectOption("Optimized");
     assert.deepEqual(await names(), after);
+    await button("Compare").click();
+    await page.getByLabel("Crop", { exact: true }).selectOption("3:4");
+    await page.getByRole("checkbox", { name: "Fit to screen" }).check();
+    const cropped = await frame(optimizedGrid);
+    assert.ok(Math.abs(cropped.width / cropped.height - 0.75) < 0.01);
+    await page.getByLabel("Export arrangement").selectOption("Optimized");
+    const downloadReady = page.waitForEvent("download");
+    await button("Export composition as PNG").click();
+    const download = await downloadReady;
+    assert.equal(download.suggestedFilename(), "chromatic-composition.png");
+    const pngBytes = await (await import("node:fs/promises")).readFile(await download.path());
+    assert.equal(pngBytes.readUInt32BE(16), 3600);
+    assert.equal(pngBytes.readUInt32BE(20), 3200);
+    const cellColors = await page.evaluate(async (png) => {
+      const image = new Image();
+      image.src = "data:image/png;base64," + png;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = 3;
+      canvas.height = 4;
+      const ctx = canvas.getContext("2d");
+      for (let slot = 0; slot < 6; slot++) {
+        const x = slot % 3;
+        const y = Math.floor(slot / 3);
+        ctx.drawImage(image, x * 1200 + 10, y * 1600 + 10, 1, 1, x, y, 1, 1);
+        ctx.drawImage(image, x * 1200 + 600, y * 1600 + 800, 1, 1, x, y + 2, 1, 1);
+      }
+      const samples = ctx.getImageData(0, 0, 3, 4).data;
+      return Array.from({ length: 12 }, (_, slot) => Array.from(samples.slice(slot * 4, slot * 4 + 3)));
+    }, pngBytes.toString("base64"));
+    assert.deepEqual(cellColors.slice(0, 6), after.map((filename) => colors[Number(filename.match(/\d+/)[0]) - 1]));
+    assert.ok(cellColors.slice(6).every((rgb) => rgb.join(",") === "0,255,0"));
     const [beforeScore, afterScore] = (await page.locator(".compose-score-line strong").allTextContents()).map(Number);
     assert.ok(afterScore > beforeScore);
     await button("Accept arrangement").click();
     assert.deepEqual(await names(), after);
+    await button("Edit").click();
     await button("Undo").click();
     assert.deepEqual(await names(), initial);
     await optimize();
@@ -498,8 +573,15 @@ test("Compose migrates a version 1 workspace, edits layouts, runs the worker, an
     assert.deepEqual(await names(), after);
     assert.equal(await button(/Unlock position/).count(), 2);
 
+    await button("Preview").click();
     await saved();
     await page.reload();
+    await button("Preview").waitFor();
+    assert.equal(await button("Preview").getAttribute("aria-pressed"), "true");
+    assert.equal(await page.getByLabel("Crop", { exact: true }).inputValue(), "3:4");
+    assert.ok(await page.getByRole("checkbox", { name: "Fit to screen" }).isChecked());
+    assert.equal(await page.locator(".compose-caption").count(), 0);
+    await button("Edit").click();
     await button(/Unlock position 1,/).waitFor();
     assert.deepEqual(await names(), after);
     assert.ok(await page.getByRole("radio", { name: /^Balanced/ }).isChecked());
@@ -517,6 +599,34 @@ test("Compose migrates a version 1 workspace, edits layouts, runs the worker, an
     await button(/Unlock position 1,/).waitFor();
     assert.deepEqual(await names(), after);
     assert.ok(await page.getByRole("radio", { name: /^Balanced/ }).isChecked());
+
+    // A Phase 4 version 2 manifest already has layout data and the old mode key.
+    await page.evaluate(() => new Promise((resolve, reject) => {
+      const request = indexedDB.open("chromatic-studio", 2);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction("workspace", "readwrite");
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+        const store = tx.objectStore("workspace");
+        const read = store.get("current");
+        read.onsuccess = () => {
+          const manifest = read.result;
+          delete manifest.preferences.composeDisplay;
+          delete manifest.preferences.matchPreset;
+          manifest.preferences.composition.mode = "highContrast";
+          store.put(manifest, "current");
+        };
+      };
+    }));
+    await page.reload();
+    await button(/Unlock position 1,/).waitFor();
+    assert.deepEqual(await names(), after);
+    assert.ok(await page.getByRole("radio", { name: /^Dynamic/ }).isChecked());
+    assert.equal(await page.getByLabel("Crop", { exact: true }).inputValue(), "4:3");
+    assert.equal(await page.getByRole("checkbox", { name: "Fit to screen" }).isChecked(), false);
+    await page.getByRole("checkbox", { name: "Fit to screen" }).check();
 
     await open("Collection");
     await button("Remove Frame 2.png").click();
@@ -540,27 +650,41 @@ test("Compose migrates a version 1 workspace, edits layouts, runs the worker, an
     });
     const chooser = page.waitForEvent("filechooser");
     await button("Add photographs").click();
+    const longFilename = `Screenshot-${"reference-".repeat(15)}.png`;
     await (await chooser).setFiles(Array.from({ length: 19 }, (_, i) => ({
-      name: `New ${i + 1}.png`, mimeType: "image/png", buffer: Buffer.from(png, "base64"),
+      name: i === 18 ? longFilename : `New ${i + 1}.png`, mimeType: "image/png", buffer: Buffer.from(png, "base64"),
     })));
     await page.getByText(/24 \/ 24 photographs/).waitFor();
+    await page.setViewportSize({ width: 320, height: 700 });
+    assert.ok(await page.locator(".collection-sheet .photo-name").last().evaluate((name) =>
+      name.scrollWidth > name.clientWidth && name.clientWidth <= name.parentElement.clientWidth));
+    await page.setViewportSize({ width: 1440, height: 900 });
     await open("Compose");
     await page.locator(".compose-sheet img").nth(23).waitFor();
-    assert.equal((await names()).at(-1), "New 19.png");
+    assert.equal((await names()).at(-1), longFilename);
     await optimize();
     await button("Accept arrangement").waitFor();
+    await page.getByLabel("Crop", { exact: true }).selectOption("1:1");
     const stats = await page.getByText(/5,000 swaps tried/).textContent();
     t.diagnostic(`24 photographs in Chromium · ${stats}`);
     for (const [width, height] of [[1440, 900], [1280, 800], [768, 900], [390, 844], [320, 700]]) {
       await page.setViewportSize({ width, height });
       assert.equal(await gridTracks(".compose-sheet"), 3);
+      const compareGrids = page.locator(".compose-pair .compose-sheet");
+      assert.equal(await compareGrids.count(), 2);
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      const first = await compareGrids.first().boundingBox();
+      const second = await compareGrids.last().boundingBox();
+      assert.ok(Math.abs(first.width - second.width) < 1 && second.x > first.x && second.y === first.y);
+      assert.ok(await page.evaluate(() => devicePixelRatio === 1 && visualViewport.scale === 1));
+      if (width >= 1280) assert.ok(first.y + first.height <= height, `Fit overflow at ${width}px`);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Compose overflow at ${width}px`);
       assert.equal(await gridTracks(".compose-layout"), width > 850 ? 2 : 1);
     }
     await button("Controls").click();
     assert.ok(await page.locator(".compose-panel").evaluate((panel) => panel === document.activeElement));
     await button("Review grid").click();
-    assert.ok(await button("Before").evaluate((before) => before === document.activeElement));
+    assert.ok(await button("Edit").evaluate((edit) => edit === document.activeElement));
     assert.deepEqual(errors, []);
   } finally {
     await context?.close();

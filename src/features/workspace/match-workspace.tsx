@@ -1,46 +1,82 @@
-import { useMemo, useRef } from "react";
+import { memo, useMemo, useRef } from "react";
 import type { CollectionProfile } from "@/domain/analysis";
 import { MAX_PHOTOS } from "@/domain/collection";
 import {
   COMPONENTS, DEFAULT_WEIGHTS, compareProfile, normalizeWeights, rankCandidates, type ComponentValues,
 } from "@/domain/matching";
+import { MATCH_PRESETS, PRESET_NAMES, type MatchPreference } from "@/domain/studio-preferences";
 import { Palette } from "./palette-strip";
 import type { Photo, useCollection } from "./use-collection";
 
 const labels = {
   color: "Color similarity",
-  distribution: "Color distribution",
+  distribution: "Color proportions",
   brightness: "Brightness",
   saturation: "Saturation",
-  contrast: "Tonal contrast",
-  warmth: "Cool–warm",
+  contrast: "Light–dark contrast",
+  warmth: "Warmth",
+};
+
+const metricHelp = {
+  color: "How similar the main colors are.",
+  distribution: "How closely the amounts of each color match.",
+  brightness: "How light or dark the photo is on average.",
+  saturation: "How vivid or muted the colors are.",
+  contrast: "How far apart the lighter and darker tones are.",
+  warmth: "How much the colors lean toward blue or yellow. This is a color proxy. Physical color temperature is measured separately in kelvin.",
 };
 
 const displayScore = (value: number) => value.toFixed(1);
 
-function WeightControls({ weights, setWeights }: {
+function WeightControls({ weights, setWeights, preset, setPreset }: {
   weights: ComponentValues;
   setWeights: (weights: ComponentValues) => void;
+  preset: MatchPreference;
+  setPreset: (preset: MatchPreference) => void;
 }) {
   const normalized = normalizeWeights(weights);
   return (
     <fieldset className="match-weights">
-      <legend>Metric weights</legend>
-      <p>Adjust relative weight on a 0–100 scale. Shares are normalized automatically. All zeros use the defaults.</p>
+      <legend>What matters to you</legend>
+      <div className="match-preset"><label htmlFor="match-preset">Preset</label>
+        <select id="match-preset" value={preset} onChange={(event) => {
+          const name = event.currentTarget.value as keyof typeof MATCH_PRESETS;
+          setPreset(name);
+          setWeights(MATCH_PRESETS[name]);
+        }}>
+          {PRESET_NAMES.map((name) => <option key={name}>{name}</option>)}
+          <option disabled>Custom</option>
+        </select>
+      </div>
+      <p>Raise a slider to give that metric more influence. The shares adjust to total 100%. All zeros use Balanced.</p>
       <div className="match-sliders">
         {COMPONENTS.map((key) => (
           <label key={key}>
             <span>{labels[key]}</span>
             <span className="mono">{(normalized[key] * 100).toFixed(1)}%</span>
             <input type="range" min="0" max="100" value={weights[key]}
-              aria-valuetext={`${weights[key]} relative weight, ${(normalized[key] * 100).toFixed(1)} percent share`}
-              onChange={(event) => setWeights({ ...weights, [key]: event.currentTarget.valueAsNumber })} />
+              aria-describedby={`match-help-${key}`} aria-valuetext={`${weights[key]} relative weight, ${(normalized[key] * 100).toFixed(1)} percent share`}
+              onChange={(event) => {
+                setPreset("Custom");
+                setWeights({ ...weights, [key]: event.currentTarget.valueAsNumber });
+              }} />
           </label>
         ))}
       </div>
-      <button className="action action-secondary" type="button" onClick={() => setWeights({ ...DEFAULT_WEIGHTS })}>
+      <button className="action action-secondary" type="button" onClick={() => { setPreset("Balanced"); setWeights(DEFAULT_WEIGHTS); }}>
         Reset weights
       </button>
+      <details className="match-metric-help">
+        <summary>What each metric measures</summary>
+        <dl>{COMPONENTS.map((key) => <div key={key}><dt>{labels[key]}</dt>
+          <dd id={`match-help-${key}`}>{metricHelp[key]}</dd></div>)}</dl>
+      </details>
+      <details className="match-metric-help">
+        <summary>Scoring methodology</summary>
+        <p>Color similarity uses the average of both coverage-weighted nearest-color distances in Lab (ΔE76). Color proportions use sliced Wasserstein-1 distance over 13 Lab directions, comparing cumulative color shares.</p>
+        <p>The four other distances are absolute differences from the reference averages. Each score is 100 × (1 − distance / scale), clipped at zero. The scales for color and proportions are 60 and 30. The other scales use twice the reference population standard deviation, with minimums of 0.35 for brightness, 0.45 for saturation, 0.35 for contrast, and 60 Lab b* units for warmth.</p>
+        <p>The overall score is the weighted average of the six components.</p>
+      </details>
     </fieldset>
   );
 }
@@ -62,7 +98,7 @@ function Explanation({ components }: { components: ComponentValues }) {
   );
 }
 
-export function MatchWorkspace({ candidates, profile, referenceCount, referencePending, retryReference, weights, setWeights, notice, promote, detailedView, setDetailedView, weightsOpen, setWeightsOpen }: {
+export const MatchWorkspace = memo(function MatchWorkspace({ candidates, profile, referenceCount, referencePending, retryReference, weights, setWeights, preset, setPreset, notice, promote, detailedView, setDetailedView, weightsOpen, setWeightsOpen }: {
   candidates: ReturnType<typeof useCollection>;
   profile: CollectionProfile | null;
   referenceCount: number;
@@ -70,6 +106,8 @@ export function MatchWorkspace({ candidates, profile, referenceCount, referenceP
   retryReference: () => void;
   weights: ComponentValues;
   setWeights: (weights: ComponentValues) => void;
+  preset: MatchPreference;
+  setPreset: (preset: MatchPreference) => void;
   notice: string;
   detailedView: boolean;
   setDetailedView: (value: boolean) => void;
@@ -82,7 +120,7 @@ export function MatchWorkspace({ candidates, profile, referenceCount, referenceP
     photo,
     components: profile && photo.result && "analysis" in photo.result ? compareProfile(photo.result.analysis, profile) : null,
   })), [candidates.photos, profile]);
-  const ranked = rankCandidates(comparisons, weights);
+  const ranked = useMemo(() => rankCandidates(comparisons, weights), [comparisons, weights]);
   const full = referenceCount >= MAX_PHOTOS;
 
   return (
@@ -123,9 +161,9 @@ export function MatchWorkspace({ candidates, profile, referenceCount, referenceP
             {full && <p>The reference collection is full. Remove a reference photograph to add a candidate.</p>}
           </section>
           <button className="action action-secondary weights-toggle" type="button" aria-expanded={weightsOpen}
-            aria-controls="metric-weight-panel" onClick={() => setWeightsOpen(!weightsOpen)}>Metric weights</button>
+            aria-controls="metric-weight-panel" onClick={() => setWeightsOpen(!weightsOpen)}>What matters to you</button>
           <div id="metric-weight-panel" className={weightsOpen ? "weights-open" : ""}>
-            <WeightControls weights={weights} setWeights={setWeights} />
+            <WeightControls weights={weights} setWeights={setWeights} preset={preset} setPreset={setPreset} />
           </div>
         </aside>
         <div className="match-results">
@@ -137,7 +175,7 @@ export function MatchWorkspace({ candidates, profile, referenceCount, referenceP
                 <button type="button" aria-pressed={detailedView} onClick={() => setDetailedView(true)}>Comparison</button>
               </div>}
             </div>
-            <p>Scores describe agreement with your references. Heuristic bands out of 100 are Close ≥ 80 · Moderate ≥ 60 · Low &lt; 60.</p>
+            <p>Scores show how closely each photo fits your references and weights. The studio groups scores into Close, Moderate, and Low as a browsing aid.</p>
           </div>
           <p className="match-notice" role="status">{notice}</p>
           {!ranked.length && <p>Add candidate photographs to start a comparison.</p>}
@@ -153,6 +191,7 @@ export function MatchWorkspace({ candidates, profile, referenceCount, referenceP
                     <img src={photo.url} alt="" loading="lazy" />
                   </div>
                   <div className="match-details">
+                    {!detailedView && analysis && <div className="match-gallery-palette"><Palette colors={analysis.palette} /></div>}
                     <div className="match-result-heading">
                       <div>
                         {shown !== null && <p className="mono">Rank {index + 1}</p>}
@@ -193,4 +232,4 @@ export function MatchWorkspace({ candidates, profile, referenceCount, referenceP
       </div>
     </section>
   );
-}
+});

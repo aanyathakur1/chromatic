@@ -1,9 +1,10 @@
+import { memo } from "react";
 import { METRICS, type CollectionProfile, type Metric, type PhotoAnalysis } from "@/domain/analysis";
 import { Palette, share } from "./palette-strip";
 import type { Photo } from "./use-collection";
 
 const labels: Record<Metric, string> = {
-  brightness: "Brightness", saturation: "Saturation", contrast: "Tonal contrast", warmth: "Cool–warm",
+  brightness: "Brightness", saturation: "Saturation", contrast: "Light–dark contrast", warmth: "Warmth",
 };
 
 const signed = (value: number) => value.toFixed(1).replace(/^-0\.0$/, "0.0").replace(/^-/, "−");
@@ -12,7 +13,7 @@ function MetricDistributions({ profile, analyses }: { profile: CollectionProfile
   return (
     <figure className="metric-sheet">
       <h3>Light & tone</h3>
-      <figcaption>Each tick is a photograph. The cobalt marker shows the collection mean.</figcaption>
+      <figcaption>Each tick is a photograph. The cobalt marker shows the collection average. Variation describes how spread out the photographs are.</figcaption>
       {METRICS.map((metric) => {
         const warmth = metric === "warmth";
         const position = (value: number) => `${warmth ? (value + 110) / 2.2 : value * 100}%`;
@@ -21,8 +22,10 @@ function MetricDistributions({ profile, analyses }: { profile: CollectionProfile
           <div className="metric-row" key={metric}>
             <div className="metric-heading">
               <h4>{labels[metric]}</h4>
-              <span className="mono">Mean {format(profile.mean[metric])} · SD {format(profile.deviation[metric])}</span>
+              <span className="mono">Average {format(profile.mean[metric])} · Variation {format(profile.deviation[metric])}</span>
             </div>
+            {warmth && <p className="warmth-help">Warmth uses a blue–yellow color proxy. Physical color temperature is measured in kelvin.</p>}
+            {metric === "contrast" && <p className="warmth-help">Shows how far apart the lighter and darker tones are.</p>}
             <div className="metric-axis" aria-hidden="true">
               {warmth && <i className="metric-neutral" />}
               {analyses.map(({ metrics }, i) => <i className="metric-tick" key={i} style={{ left: position(metrics[metric]) }} />)}
@@ -46,9 +49,9 @@ function ColorScatter({ analyses }: { analyses: PhotoAnalysis[] }) {
 
   return (
     <figure className="scatter-sheet">
-      <h3>CIELAB color field</h3>
-      <figcaption>Each point is a photograph’s palette centroid. Circle area represents its share of the collection’s analyzed color weight.</figcaption>
-      <svg viewBox="0 0 330 310" role="img" aria-label="CIELAB scatter plot. Horizontal a star runs from green to red. Vertical b star runs from blue to yellow.">
+      <h3>Color map</h3>
+      <figcaption>Each dot marks the center color of one palette cluster from one photograph. Larger dots represent colors that cover more of that photograph. Every photograph contributes equally.</figcaption>
+      <svg viewBox="0 0 330 310" role="img" aria-label="Color map of photo palette clusters. Green to red runs left to right. Blue to yellow runs bottom to top.">
         <rect x="45" y="25" width="240" height="240" className="scatter-frame" />
         {grid.map((tick) => <g key={tick} className={tick === 0 ? "scatter-origin" : "scatter-grid"}>
           <path d={`M${165 + tick} 25v240 M45 ${145 - tick}h240`} />
@@ -85,9 +88,9 @@ function Methodology() {
         <p>Canvas samples the whole image in sRGB at a maximum long edge of 128 pixels. Fully transparent samples are ignored. The remaining pixels are weighted by their alpha, α. The sRGB transfer curve is inverted before mapping linear RGB to XYZ and converting to CIELAB relative to the D65 white. Browser decoding and resampling can produce small differences, especially for fine detail and color profiles.</p>
       </details>
       <details>
-        <summary>Brightness, saturation, contrast and cool–warm</summary>
+        <summary>Brightness, saturation, contrast and warmth</summary>
         <p>Brightness is the alpha-weighted mean L* divided by 100. Saturation is the alpha-weighted mean of (max RGB − min RGB) / max RGB on encoded sRGB, with black assigned zero. Contrast is (P90(L*) − P10(L*)) / 100, where each weighted percentile is the first L* at which cumulative alpha reaches its threshold. All three range from 0 to 100% in the display. Contrast can miss small highlight or shadow regions.</p>
-        <p>Cool–warm is mean b* weighted by alpha, in raw Lab units. Negative values tend toward blue and positive values toward yellow. This proxy describes one color axis. It has no calibration in kelvin and carries no judgment of artistic quality.</p>
+        <p>Warmth is mean b* weighted by alpha, in raw Lab units. Negative values tend toward blue and positive values toward yellow. This proxy describes one color axis. It has no calibration in kelvin and carries no judgment of artistic quality.</p>
       </details>
       <details>
         <summary>Palette clustering and collection weighting</summary>
@@ -98,7 +101,7 @@ function Methodology() {
   );
 }
 
-export function AnalysisWorkspace({ photos, profile, enabled, pending, start, retry }: {
+export const AnalysisWorkspace = memo(function AnalysisWorkspace({ photos, profile, enabled, pending, start, retry }: {
   photos: Photo[];
   profile: CollectionProfile | null;
   enabled: boolean;
@@ -167,4 +170,4 @@ export function AnalysisWorkspace({ photos, profile, enabled, pending, start, re
       <Methodology />
     </section>
   );
-}
+});

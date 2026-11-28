@@ -10,9 +10,9 @@ export type ObjectiveComponent = typeof OBJECTIVE_COMPONENTS[number];
 export type ObjectiveScores = { score: number; components: Record<ObjectiveComponent, number> };
 
 export const MODE_SETTINGS = {
-  cohesive: { label: "Cohesive", description: "Smooth color and tonal transitions.", target: 0, weights: [0.8, 0.15, 0.05] },
-  balanced: { label: "Balanced", description: "Spread color, tone, and visual intensity across the sheet.", target: 0.4, weights: [0.25, 0.6, 0.15] },
-  highContrast: { label: "High contrast", description: "Create stronger neighboring differences while keeping the sheet balanced.", target: 0.75, weights: [0.65, 0.25, 0.1] },
+  cohesive: { label: "Cohesive", description: "Favor a gentle flow between neighboring photographs.", target: 0, weights: [0.8, 0.15, 0.05] },
+  balanced: { label: "Balanced", description: "Distribute color and tone across rows and columns.", target: 0.4, weights: [0.25, 0.6, 0.15] },
+  highContrast: { label: "Dynamic", description: "Favor bold changes in color and tone between neighbors.", target: 0.75, weights: [0.65, 0.25, 0.1] },
 } as const;
 
 export const DEFAULT_SEED = 42;
