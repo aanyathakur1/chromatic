@@ -13,9 +13,11 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Next.js. The landing page links to the studio at `/studio/`. Add JPEG, PNG, or WebP files by browsing or dropping them onto the contact sheet upload area. Choose **Analyze collection** to see palettes, brightness, saturation, tonal contrast, and a cool–warm proxy. Open **Match** to upload and rank separate candidates, inspect their compatibility with the analyzed reference collection, adjust the six metric weights, or move a candidate into the collection. Photos, analysis, and preferences are saved locally in this browser on this device. Use **Local data → Clear all workspace data** to remove both photo sets and reset Studio preferences. **Clear collection** only clears the references.
+Open the local URL printed by Next.js. The landing page links to the studio at `/studio/`. Add JPEG, PNG, or WebP files by browsing or dropping them onto the contact sheet upload area. Choose **Analyze collection** to see palettes, brightness, saturation, light–dark contrast, and blue–yellow warmth. Open **Match** to upload and rank separate candidates, inspect their compatibility with the analyzed reference collection, choose a preset or adjust what matters to you, and move a candidate into the collection. Photos, analysis, and preferences are saved locally in this browser on this device. Use **Local data → Clear all workspace data** to remove both photo sets and reset Studio preferences. **Clear collection** only clears the references.
 
-Open **Compose** to sequence the reference photographs. Drag a photo onto another unlocked slot or use **Move** and **Swap** with the keyboard. Lock positions, choose a mode, and select **Optimize arrangement**. Compare before and after in the same canvas, then accept or reject. Undo restores the previous layout edit. Reset returns to Collection order and unlocks the sheet. Compose order, locks, and mode are saved locally.
+Open **Compose** to sequence the reference photographs. In **Edit**, drag between unlocked slots or use **Move** and **Swap** with the keyboard. **Preview** shows the clean grid, and **Compare** puts the original and the proposed arrangement side by side after optimization. Choose **Cohesive**, **Balanced**, or **Dynamic**, optimize, and accept or reject the proposal. **Undo** restores the previous layout edit. **Reset layout** restores Collection order and unlocks positions.
+
+Select a square, portrait, or landscape crop and use **Fit to screen** to see more of the sheet. **Export composition as PNG** saves the current arrangement from Edit, the shown arrangement from Preview, or the selected arrangement from Compare. Export uses the original files and the selected center crop. Scoring uses full-image color and tone. Compose order, locks, mode, and display preferences are stored locally, along with your Match preset or custom weights.
 
 Scores combine Lab palette and tonal distances between neighbors, feature distribution across rows and columns, and clustering of similar photos. Each mode weights these terms and targets different neighbor contrast. A seeded Web Worker tests up to 5,000 swaps with geometric cooling and offers the best score it sees, including the starting layout. The score is a heuristic for the selected mode. It uses cached Visual DNA and excludes subject matter and crop.
 
@@ -40,6 +42,15 @@ PLAYWRIGHT_MODULE=/tmp/chromatic-browser/node_modules/playwright-core/index.mjs 
   CHROMIUM_PATH=/usr/bin/chromium node --test tests/studio.browser.mjs
 ```
 
-The Chromium suite covers Compose’s keyboard and drag interactions, locks, worker cancellation, comparison, acceptance, undo, schema migration, and reopening. Set `STUDIO_SCREENSHOT_DIR` when running the Chromium test to capture the populated workspaces at desktop and phone sizes.
+The Chromium suite covers Compose’s keyboard and drag interactions, locks, worker cancellation, side-by-side comparison, acceptance, undo, PNG export, preset and crop persistence, IndexedDB migration, and reopening. Set `STUDIO_SCREENSHOT_DIR` when running the Chromium test to capture the populated workspaces at desktop and phone sizes.
+
+Run the profiling fixture against an export at `STUDIO_URL` with the same Playwright and Chromium settings.
+
+```sh
+PLAYWRIGHT_MODULE=/tmp/chromatic-browser/node_modules/playwright-core/index.mjs \
+  STUDIO_URL=http://127.0.0.1:4173 node tests/studio-profile.mjs
+```
+
+The fixture logs one JSON record each for six and 24 references with an equal number of candidates. See the Phase 5A measurements in [PROJECT.md](PROJECT.md#phase-5a-performance-and-verification).
 
 See [PROJECT.md](PROJECT.md) for the architecture and roadmap and [DESIGN.md](DESIGN.md) for the visual system.

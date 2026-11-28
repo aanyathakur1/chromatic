@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { decodePreview } from "@/browser/photo-preview";
 import { MAX_PHOTOS, validateFile } from "@/domain/collection";
 
@@ -35,7 +35,7 @@ export function useCollection(limit = MAX_PHOTOS, limitLabel = "Collection") {
     setPhotos(next);
   }, []);
 
-  async function addFiles(files: File[]) {
+  const addFiles = useCallback(async (files: File[]) => {
     if (!files.length || batchRef.current) return;
     const batch = new AbortController();
     batchRef.current = batch;
@@ -76,50 +76,54 @@ export function useCollection(limit = MAX_PHOTOS, limitLabel = "Collection") {
       if (batchRef.current === batch) batchRef.current = null;
       if (!batch.signal.aborted) setProgress(null);
     }
-  }
+  }, [limit, limitLabel, updatePhotos]);
 
-  function detachPhoto(id: string) {
+  const detachPhoto = useCallback((id: string) => {
     const photo = photosRef.current.find((item) => item.id === id);
     if (photo) updatePhotos(photosRef.current.filter((item) => item.id !== id));
     return photo;
-  }
+  }, [updatePhotos]);
 
-  function removePhoto(id: string) {
+  const removePhoto = useCallback((id: string) => {
     const photo = detachPhoto(id);
     if (photo) URL.revokeObjectURL(photo.url);
-  }
+  }, [detachPhoto]);
 
-  function receivePhoto(photo: Photo) {
+  const receivePhoto = useCallback((photo: Photo) => {
     if (photosRef.current.length >= limit) return false;
     updatePhotos([...photosRef.current, photo]);
     return true;
-  }
+  }, [limit, updatePhotos]);
 
-  function transferPhoto(id: string, receive: (photo: Photo) => boolean) {
+  const transferPhoto = useCallback((id: string, receive: (photo: Photo) => boolean) => {
     const photo = photosRef.current.find((item) => item.id === id);
     if (!photo || !receive(photo)) return false;
     detachPhoto(id);
     return true;
-  }
+  }, [detachPhoto]);
 
-  function clearCollection() {
+  const clearCollection = useCallback(() => {
     batchRef.current?.abort();
     batchRef.current = null;
     for (const photo of photosRef.current) URL.revokeObjectURL(photo.url);
     updatePhotos([]);
     setProgress(null);
     setErrors([]);
-  }
+  }, [updatePhotos]);
 
   const saveAnalysis = useCallback((result: AnalysisResponse) => {
     if (!photosRef.current.some(({ id }) => id === result.id)) return;
     updatePhotos(photosRef.current.map((photo) => photo.id === result.id ? { ...photo, result } : photo));
   }, [updatePhotos]);
 
-  function retryAnalysis(id?: string) {
+  const retryAnalysis = useCallback((id?: string) => {
     updatePhotos(photosRef.current.map((photo) =>
       (id === undefined || id === photo.id) && photo.result && "error" in photo.result ? { ...photo, result: undefined } : photo));
-  }
+  }, [updatePhotos]);
 
-  return { restorePhotos: updatePhotos, photos, errors, progress, addFiles, removePhoto, receivePhoto, transferPhoto, clearCollection, saveAnalysis, retryAnalysis };
+  return useMemo(() => ({
+    restorePhotos: updatePhotos, photos, errors, progress, addFiles, removePhoto, receivePhoto,
+    transferPhoto, clearCollection, saveAnalysis, retryAnalysis,
+  }), [updatePhotos, photos, errors, progress, addFiles, removePhoto, receivePhoto, transferPhoto,
+    clearCollection, saveAnalysis, retryAnalysis]);
 }

@@ -1,6 +1,7 @@
 import type { CompositionMode } from "@/domain/composition";
 import type { CompositionLayout } from "@/domain/composition-layout";
 import type { ComponentValues } from "@/domain/matching";
+import type { ComposeDisplay, MatchPreference } from "@/domain/studio-preferences";
 import type { Photo } from "@/features/workspace/use-collection";
 
 // Bump the database version for store/record migrations. Bump the cache version
@@ -10,6 +11,8 @@ const ANALYSIS_VERSION = 1;
 
 export type WorkspacePreferences = {
   weights: ComponentValues;
+  matchPreset?: MatchPreference;
+  composeDisplay?: ComposeDisplay;
   analysisEnabled: boolean;
   largePhotos?: boolean; // Version 1 size preference
   compactPhotos?: boolean;
