@@ -1,6 +1,13 @@
 import { isSupportedImageHeader, MAX_PIXELS } from "@/domain/collection";
 
 const PREVIEW_EDGE = 640;
+const ANALYSIS_EDGE = 128;
+
+function sizeCanvas(canvas: HTMLCanvasElement, width: number, height: number, edge: number) {
+  const scale = Math.min(1, edge / Math.max(width, height));
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+}
 
 export async function decodePreview(file: File) {
   const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
@@ -20,14 +27,16 @@ export async function decodePreview(file: File) {
     if (!width || !height) throw new Error("This image has invalid dimensions.");
     if (width * height > MAX_PIXELS) throw new Error("This image exceeds 24 megapixels.");
 
-    const scale = Math.min(1, PREVIEW_EDGE / Math.max(width, height));
     const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
 
     try {
-      const context = canvas.getContext("2d");
+      sizeCanvas(canvas, width, height, ANALYSIS_EDGE);
+      const context = canvas.getContext("2d", { colorSpace: "srgb" });
       if (!context) throw new Error("A preview could not be created.");
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height, { colorSpace: "srgb" }).data;
+      // Resizing resets the context before drawing the independently sized preview.
+      sizeCanvas(canvas, width, height, PREVIEW_EDGE);
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       const preview = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob((blob) => {
@@ -35,7 +44,7 @@ export async function decodePreview(file: File) {
           else reject(new Error("A preview could not be created."));
         }, "image/webp", 0.85);
       });
-      return { preview, width, height };
+      return { preview, width, height, pixels };
     } finally {
       canvas.width = 0;
       canvas.height = 0;

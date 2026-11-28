@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { decodePreview } from "@/browser/photo-preview";
 import { MAX_PHOTOS, validateFile } from "@/domain/collection";
+
+import type { AnalysisResponse } from "@/workers/protocol";
 
 export type Photo = {
   id: string;
@@ -10,6 +12,8 @@ export type Photo = {
   url: string;
   width: number;
   height: number;
+  pixels: Uint8ClampedArray<ArrayBuffer>;
+  result?: AnalysisResponse;
 };
 
 export function useCollection() {
@@ -25,10 +29,10 @@ export function useCollection() {
     photosRef.current = [];
   }, []);
 
-  function updatePhotos(next: Photo[]) {
+  const updatePhotos = useCallback((next: Photo[]) => {
     photosRef.current = next;
     setPhotos(next);
-  }
+  }, []);
 
   async function addFiles(files: File[]) {
     if (!files.length || batchRef.current) return;
@@ -51,9 +55,9 @@ export function useCollection() {
           issues.push(`${file.name} — ${invalid}`);
         } else {
           try {
-            const { preview, width, height } = await decodePreview(file);
+            const { preview, width, height, pixels } = await decodePreview(file);
             if (batch.signal.aborted) break;
-            const photo = { id: crypto.randomUUID(), file, width, height, url: URL.createObjectURL(preview) };
+            const photo = { id: crypto.randomUUID(), file, width, height, pixels, url: URL.createObjectURL(preview) };
             updatePhotos([...photosRef.current, photo]);
           } catch (error) {
             issues.push(`${file.name} — ${error instanceof Error ? error.message : "Import failed."}`);
@@ -85,5 +89,15 @@ export function useCollection() {
     setErrors([]);
   }
 
-  return { photos, errors, progress, addFiles, removePhoto, clearCollection };
+  const saveAnalysis = useCallback((result: AnalysisResponse) => {
+    if (!photosRef.current.some(({ id }) => id === result.id)) return;
+    updatePhotos(photosRef.current.map((photo) => photo.id === result.id ? { ...photo, result } : photo));
+  }, [updatePhotos]);
+
+  function retryAnalysis() {
+    updatePhotos(photosRef.current.map((photo) =>
+      photo.result && "error" in photo.result ? { ...photo, result: undefined } : photo));
+  }
+
+  return { photos, errors, progress, addFiles, removePhoto, clearCollection, saveAnalysis, retryAnalysis };
 }

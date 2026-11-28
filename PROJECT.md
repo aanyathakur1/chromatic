@@ -1,11 +1,12 @@
 # Chromatic
 
-**Status** — Architecture approved. Phase 1 implements the application foundation.  
+**Status** — Phase 2 implements browser-only image analysis and the Visual DNA workspace. Phase 1 is deployed on Vercel.
+
 **Deadline** — Wednesday, December 2, 2026, at 11:59 PM Eastern time.
 
 Chromatic turns visual preferences into measurable controls. A user builds a reference collection, sees its palette and tonal profile, evaluates a candidate photo, and arranges the reference photos in a three-column grid with optional position locks. The product should make clear what changed when the user adjusts a weight or optimizes the grid.
 
-Before Phase 1, the checkout had a README, a Node-oriented `.gitignore` with Next.js exclusions, and one commit (`52851bf`). Phase 1 adds the package manifest, static Next.js shell, local collection workspace, tests, and design system. Algorithm details below describe future work. The approved MVP cap is 24 photos.
+Before Phase 1, the checkout had a README, a Node-oriented `.gitignore` with Next.js exclusions, and one commit (`52851bf`). Phase 1 adds the package manifest, static Next.js shell, local collection workspace, tests, and design system. The sampling, metrics, and palette sections below describe the implemented analysis. Candidate matching and grid optimization remain planned. The approved MVP cap is 24 photos.
 
 ## Stack and architecture
 
@@ -25,22 +26,20 @@ src/
   components/                  Shared editorial components and landing figure
   features/workspace/          Client UI, reducer, collection/candidate/grid views
   browser/                     File decode and Canvas thumbnail/readback
-  # Analysis and worker modules below are introduced in later phases.
   domain/
     collection.ts              Ingestion rules and file size display
-    types.ts                   PhotoFeatures, Palette, Preferences, Grid
-    color.ts                   sRGB and Lab conversions, ΔE76
-    analysis.ts                Pixel statistics and per-photo clustering
-    palette.ts                 Weighted clustering and reference profile
-    similarity.ts              Distance components and score
-    grid.ts                    Lock validation, energy, annealing
+    color.ts                   sRGB and Lab conversions, squared ΔE76
+    analysis.ts                Pixel statistics and equal-photo collection profile
+    palette.ts                 Seeded weighted clustering
   workers/
-    compute.worker.ts          Dispatch analysis, profile, and grid jobs
-    protocol.ts                Typed request/result messages with job IDs
+    analysis.worker.ts         Per-photo analysis of transferred RGBA buffers
+    protocol.ts                Typed requests and results keyed by photo ID
 tests/                         Algorithm fixtures and invariants
 ```
 
-The Phase 1 collection hook owns local files, bounded thumbnails, and import state. In later phases the workspace reducer owns photo IDs and features, candidate state, preferences, grid order, and locks. Browser adapters own file and canvas handling. Domain functions depend on plain values and typed arrays. The worker imports those functions and returns data. Keep job IDs or revisions so results from deleted photos, old preferences, or old lock states cannot overwrite current state. Present progress by files completed and show a recoverable error per file. Analyze files sequentially to bound peak memory. Revoke preview URLs on removal/reset/unmount and release decoded bitmaps after drawing.
+The collection hook owns local files, preview URLs, downsampled sRGB buffers, and cached analysis outcomes keyed by the imported photo IDs. The Canvas adapter draws the original image separately at 128 pixels for analysis and up to 640 pixels for display. Starting analysis sends one transferable RGBA copy at a time to a dedicated worker. Collection changes keep completed results and analyze only newly added photographs. Removing a pending photograph cancels its job and stale results cannot reinsert deleted photos. The studio shares its state across the workspace section anchors. Reload clears the collection and its cache. The collection profile clusters at most 120 weighted centroids on the main thread.
+
+Next.js uses webpack for development and production builds. With the current Next.js lockfile, Turbopack emitted the worker URL as raw TypeScript, whereas webpack bundles the worker and its imports into exported JavaScript. Both routes remain static.
 
 Use a photo-first workspace with a dominant three-column contact sheet and a compact inspector for identity, fit, and preferences. Use restrained editorial typography, neutral surfaces, prominent palette swatches, and readable metric labels. Keep the grid at three columns on narrow screens and move the inspector below it. Use labeled buttons and keyboard-operable slot controls. A consistent crop belongs to the grid preview. Analyze the entire photo.
 
@@ -59,9 +58,15 @@ Support browser-decodable JPEG, PNG, and WebP. Start with a 24-photo reference c
 
 Linearize sRGB using the standard inverse transfer curve, map to XYZ with the sRGB/D65 matrix, then convert to CIELAB with the D65 reference white. Use Euclidean Lab distance (ΔE76). Its simplicity makes it suitable for Lloyd K-means, although it is less perceptually uniform than ΔE2000 in some color regions.
 
-For each photo, use up to 2,048 representative samples selected deterministically across the valid downsampled pixels. Run seeded, alpha-weighted K-means++ initialization and Lloyd updates with up to five centers and twelve iterations. Assign each sample to its nearest center and update each center to its weighted mean. Reseed empty clusters at the largest weighted residual or drop the cluster when no residual remains. Stop early on stable assignments. Return each center and its fraction of sample weight, ordered by coverage. Preserve Lab values for computation. Convert to sRGB and clip for display.
+For a normalized encoded sRGB channel `c`, linearize with `c/12.92` for `c ≤ 0.04045`, otherwise use `((c + 0.055)/1.055)^2.4`. Multiply linear RGB by the sRGB-to-XYZ matrix with rows `[0.4124564, 0.3575761, 0.1804375]`, `[0.2126729, 0.7151522, 0.0721750]`, and `[0.0193339, 0.1191920, 0.9503041]`. Divide XYZ by the D65 white `[0.95047, 1, 1.08883]`. Apply `f(t) = ∛t` above `δ³` and `t/(3δ²) + 4/29` otherwise, where `δ = 6/29`. The Lab coordinates are `[116f(Y/Yn) − 16, 500(f(X/Xn) − f(Y/Yn)), 200(f(Y/Yn) − f(Z/Zn))]`. For display, reverse the transforms, clip linear channels to [0, 1], apply the sRGB transfer curve, and round to the nearest byte.
 
-The collection identity comprises the mean of each scalar metric and up to five collection swatches. Recluster the union of per-photo centers, weighted by their within-photo coverage divided by the number of reference photos. Each photo contributes equal total mass. Show collection metric means and swatch coverage. If only one photo is present, identify identity and fit as based on one example. Disable fit when the reference set is empty. Evaluate candidates separately until explicitly added.
+Metrics use all visible pixels in the Canvas buffer. Alpha is the stored alpha byte divided by 255, which is equivalent to using bytes directly in these normalized statistics. A weighted percentile is the smallest L* whose cumulative alpha reaches the percentile threshold. Brightness, saturation, and contrast are fractions in [0, 1] displayed as percentages. Saturation is encoded HSV chroma divided by the maximum channel and is sensitive to small channel differences in shadows. Brightness describes the mean tone and contrast describes percentile spread. They omit spatial detail and contrast can miss isolated peaks. Cool–warm stays in raw b* units and does not measure color temperature or aesthetic quality.
+
+For the per-photo palette, use all visible pixels when there are at most 2,048. For larger buffers, split the visible pixels in row order into 2,048 contiguous strata, draw one pixel per stratum with seed 32, and multiply its alpha by the stratum size. Use weighted K-means++ with seed 42 for both palette levels. Pick the first center in proportion to weight and each later center in proportion to weight times squared distance to its nearest existing center. Lloyd updates run up to 12 iterations with up to five centers, stopping early when assignments stabilize. Ties go to the first center. Reseed empty clusters at the largest weighted residual or drop them if no residual remains. The final pass reports each occupied cluster's weighted centroid and coverage, descending by coverage. Stored Lab centroids retain full precision.
+
+The collection palette reclusters per-photo centroids weighted by their within-photo coverage divided by the number of successfully analyzed photographs. Each successful photograph contributes one equal share regardless of resolution. Metric means are arithmetic means of per-photo metrics and variability is population standard deviation, `√(Σ(xᵢ − μ)²/N)`, in the same units. For a single photo, the between-photo deviation is zero. During analysis, the dashboard shows the completed subset with a count, and excludes failed analyses with a reason shown by photograph. The a*/b* plot shows per-photo palette centroids with circle area proportional to their collection weight. Lightness is omitted from the projection and overlapping marks can hide points.
+
+Palette counts estimate visible color coverage after downsampling and subsampling. Small or finely patterned regions may disappear. A Lab centroid can fall outside sRGB and display clipping changes its appearance. The same pixel buffer and order yield the same output, with small cross-browser differences possible in decoded or resampled pixels.
 
 ### 3. Candidate fit and preference weights
 
@@ -98,13 +103,19 @@ Initialize from the current valid order. Sample two distinct unlocked positions 
 | Window (Eastern time) | Phase | Acceptance criteria |
 | --- | --- | --- |
 | Nov 28–29 | Scaffold and local ingestion | Static export builds and runs. The landing page opens the studio. Browse or drop multiple supported files, preview them in a three-column grid, remove individual photos, and clear the collection. Show count, metadata, loading, empty and error states. The layout works on desktop and mobile, and import makes no image-dependent network requests. |
-| Nov 30 | Analysis, identity, and candidate fit | Show all four metrics and weighted swatches. Solid colors, a grayscale ramp, and a two-color fixture verify conversion, metrics, and clustering. Verify orientation and alpha weighting with dedicated fixtures. Same inputs and seed reproduce outputs. Fit responds to weights, a distinct candidate scores lower than a matching one on controlled fixtures, and candidate analysis leaves the reference profile intact. |
+| Nov 30 | Analysis and collection identity | Show four metrics, proportional swatches, and a labeled Lab scatter plot. Verify conversion, alpha weighting, orientation, deterministic clustering, and equal-photo weighting. Candidate fit remains a later phase. |
 | Dec 1 | Preferences, positioning, and annealing | Users can move and lock photos with keyboard controls. Optimization preserves every ID and lock, handles incomplete rows and no-op cases, and returns energy at or below the starting energy. Compare against exhaustive feasible orders for a small fixture to characterize search quality. |
 | Dec 2, aim for feature freeze by 5 PM | Polish and verify | Complete the end-to-end demo in a production build. Check keyboard navigation, mobile overflow, decode errors, and local-only behavior in Chrome and Safari where available. On a documented laptop/browser, profile a 24-photo batch and target grid optimization under one second while the UI remains responsive. Reserve the evening for fixes and demo rehearsal before 11:59 PM. |
 
 MVP completion means local import and removal, four metrics and dominant colors, collection identity, candidate fit with a component breakdown, six feature weights and one grid preference, a three-column grid, explicit moves and locks, and annealing with a before/after objective. Use a small curated or synthetic fixture set for verification. If time slips, ship the local demo with the core workflow and defer deployment and optional polish.
 
 Stretch scope includes Vercel deployment, export, local saved sessions, drag-and-drop reordering, presets, batch candidate ranking, richer palette comparison with optimal transport, and crop-aware or composition-aware grid objectives.
+
+## Phase 2 verification
+
+- `npm run build` exported static HTML for the landing and Studio routes and bundled the analysis worker as JavaScript. `npm run lint`, `npm run typecheck`, and `npm test` passed. The 14 automated tests include the four Phase 1 ingestion tests and ten analysis fixtures covering sRGB/Lab references and byte round trips, solid and mixed colors, alpha, deterministic clustering with an empty-center case, tone metrics, and collection add/remove and weighting.
+- Headless Chromium 156 against the production export verified picker and drag-and-drop imports, an EXIF-rotated JPEG, transparent-image errors and retry, worker execution and cache reuse across section navigation, automatic analysis on add, removal and clearing, and no off-origin requests. Both routes were checked for overflow from 320 to 1440 CSS pixels, including the three-column mobile contact sheet.
+- Browser verification was limited to Chromium. Canvas resampling, color handling, and decoder performance can vary across browsers. The 24 MP dimension check occurs after decode.
 
 ## Risks and decisions to review
 

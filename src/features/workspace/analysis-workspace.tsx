@@ -1,0 +1,181 @@
+import { SectionLabel } from "@/components/editorial";
+import { METRICS, type CollectionProfile, type Metric, type PhotoAnalysis } from "@/domain/analysis";
+import type { Swatch } from "@/domain/palette";
+import type { Photo } from "./use-collection";
+
+const labels: Record<Metric, string> = {
+  brightness: "Brightness", saturation: "Saturation", contrast: "Tonal contrast", warmth: "Cool–warm",
+};
+
+const share = (fraction: number) => fraction > 0 && fraction < 0.0005 ? "<0.1%" : `${(fraction * 100).toFixed(1)}%`;
+const signed = (value: number) => value.toFixed(1).replace(/^-0\.0$/, "0.0").replace(/^-/, "−");
+
+function Palette({ colors, large = false }: { colors: Swatch[]; large?: boolean }) {
+  return (
+    <figure>
+      <div className={`palette-strip${large ? " palette-large" : ""}`} aria-hidden="true">
+        {colors.map(({ hex, proportion }, i) => (
+          <span key={i} style={{ flexBasis: `${proportion * 100}%`, backgroundColor: hex }} />
+        ))}
+      </div>
+      {large ? <figcaption>
+        <ul className="palette-key mono" aria-label="Collection colors and coverage">
+          {colors.map(({ hex, proportion }, i) => <li key={i}>
+            <i style={{ backgroundColor: hex }} aria-hidden="true" /><span>{hex}</span><span>{share(proportion)}</span>
+          </li>)}
+        </ul>
+      </figcaption> : <figcaption className="sr-only">
+        {colors.map(({ hex, proportion }) => `${hex} ${share(proportion)}`).join(", ")}
+      </figcaption>}
+    </figure>
+  );
+}
+
+function MetricDistributions({ profile, analyses }: { profile: CollectionProfile; analyses: PhotoAnalysis[] }) {
+  return (
+    <figure className="metric-sheet">
+      <h3>Light & tone</h3>
+      <figcaption>Each tick is a photograph. The cobalt marker shows the collection mean.</figcaption>
+      {METRICS.map((metric) => {
+        const warmth = metric === "warmth";
+        const position = (value: number) => `${warmth ? (value + 110) / 2.2 : value * 100}%`;
+        const format = (value: number) => warmth ? `${signed(value)} b*` : share(value);
+        return (
+          <div className="metric-row" key={metric}>
+            <div className="metric-heading">
+              <h4>{labels[metric]}</h4>
+              <span className="mono">Mean {format(profile.mean[metric])} · SD {format(profile.deviation[metric])}</span>
+            </div>
+            <div className="metric-axis" aria-hidden="true">
+              {warmth && <i className="metric-neutral" />}
+              {analyses.map(({ metrics }, i) => <i className="metric-tick" key={i} style={{ left: position(metrics[metric]) }} />)}
+              <i className="metric-mean" style={{ left: position(profile.mean[metric]) }} />
+            </div>
+            <div className="metric-extents mono" aria-hidden="true">
+              <span>{warmth ? "−110 · Blue" : "0%"}</span>
+              <span>{warmth ? "Yellow · +110" : "100%"}</span>
+            </div>
+          </div>
+        );
+      })}
+    </figure>
+  );
+}
+
+const grid = [-100, -50, 0, 50, 100];
+
+function ColorScatter({ analyses }: { analyses: PhotoAnalysis[] }) {
+  const points = analyses.flatMap(({ palette }) => palette).sort((a, b) => b.proportion - a.proportion);
+
+  return (
+    <figure className="scatter-sheet">
+      <h3>CIELAB color field</h3>
+      <figcaption>Each point is a photograph’s palette centroid. Circle area represents its share of the collection’s analyzed color weight.</figcaption>
+      <svg viewBox="0 0 330 310" role="img" aria-label="CIELAB scatter plot. Horizontal a star runs from green to red. Vertical b star runs from blue to yellow.">
+        <rect x="45" y="25" width="240" height="240" className="scatter-frame" />
+        {grid.map((tick) => <g key={tick} className={tick === 0 ? "scatter-origin" : "scatter-grid"}>
+          <path d={`M${165 + tick} 25v240 M45 ${145 - tick}h240`} />
+          <text x={165 + tick} y="281" textAnchor="middle">{tick}</text>
+          <text x="39" y={149 - tick} textAnchor="end">{tick}</text>
+        </g>)}
+        {points.map(({ lab: [, a, b], hex, proportion }, i) => (
+          <circle key={i} cx={165 + a} cy={145 - b} r={Math.sqrt(proportion / analyses.length) * 24} fill={hex} className="scatter-point">
+            <title>{hex} · a* {signed(a)} · b* {signed(b)} · {share(proportion / analyses.length)}</title>
+          </circle>
+        ))}
+        <text x="165" y="301" textAnchor="middle">Green ← a* → Red</text>
+        <text transform="translate(12 145) rotate(-90)" textAnchor="middle">Blue ← b* → Yellow</text>
+      </svg>
+    </figure>
+  );
+}
+
+function Methodology() {
+  return (
+    <section className="analysis-methods" aria-labelledby="methodology-title">
+      <h3 id="methodology-title">Methodology</h3>
+      <details>
+        <summary>Sampling, transparency and Lab conversion</summary>
+        <p>Canvas samples the whole image in sRGB at a maximum long edge of 128 pixels. Fully transparent samples are ignored. The remaining pixels are weighted by their alpha, α. The sRGB transfer curve is inverted before mapping linear RGB to XYZ and converting to CIELAB relative to the D65 white. Browser decoding and resampling can produce small differences, especially for fine detail and color profiles.</p>
+      </details>
+      <details>
+        <summary>Brightness, saturation, contrast and cool–warm</summary>
+        <p>Brightness is the alpha-weighted mean L* divided by 100. Saturation is the alpha-weighted mean of (max RGB − min RGB) / max RGB on encoded sRGB, with black assigned zero. Contrast is (P90(L*) − P10(L*)) / 100, where each weighted percentile is the first L* at which cumulative alpha reaches its threshold. All three range from 0 to 100% in the display. Contrast can miss small highlight or shadow regions.</p>
+        <p>Cool–warm is mean b* weighted by alpha, in raw Lab units. Negative values tend toward blue and positive values toward yellow. This proxy describes one color axis. It has no calibration in kelvin and carries no judgment of artistic quality.</p>
+      </details>
+      <details>
+        <summary>Palette clustering and collection weighting</summary>
+        <p>Seeded, weighted K-means++ groups up to 2,048 representative pixels by Euclidean Lab distance. Lloyd iterations update each of up to five centers to its weighted mean. Each swatch’s share is its fraction of sampled weight. Display colors are converted back to sRGB, clipped and rounded to bytes.</p>
+        <p>The collection palette clusters the per-photo centers again. Each photograph contributes the same total weight, divided among its centers by coverage. Metric means and population standard deviations also weight each photograph equally. A single photograph has zero between-photo deviation. Small color regions can be missed, and the scatter omits L*, so points with different lightness can overlap.</p>
+      </details>
+    </section>
+  );
+}
+
+export function AnalysisWorkspace({ photos, profile, enabled, pending, start, retry }: {
+  photos: Photo[];
+  profile: CollectionProfile | null;
+  enabled: boolean;
+  pending: boolean;
+  start: () => void;
+  retry: () => void;
+}) {
+  const analyses = photos.flatMap(({ result }) => result && "analysis" in result ? [result.analysis] : []);
+  const errors = photos.filter(({ result }) => result && "error" in result).length;
+
+  return (
+    <section id="analysis" className="analysis-workspace" aria-labelledby="analysis-title" tabIndex={-1}>
+      <div className="collection-heading">
+        <div><SectionLabel>02 / Analysis</SectionLabel><h2 id="analysis-title">Visual DNA</h2></div>
+      </div>
+      <div className="analysis-status">
+        <p role="status">
+          {!photos.length ? "Add photographs to build a visual profile."
+            : !enabled ? "Analyze the photographs in your contact sheet."
+              : `${pending ? "Analyzing · " : ""}${analyses.length} of ${photos.length} photographs analyzed${errors ? ` · ${errors} unavailable` : ""}.`}
+        </p>
+        {!enabled && photos.length > 0 && <button className="action action-primary" type="button" onClick={start}>Analyze collection</button>}
+        {errors > 0 && !pending && <button className="action action-secondary" type="button" onClick={retry}>Retry unavailable</button>}
+      </div>
+      {profile && <>
+        <section className="collection-palette" aria-labelledby="palette-title">
+          <h3 id="palette-title">Collection palette</h3>
+          <Palette colors={profile.palette} large />
+        </section>
+        <div className="analysis-figures">
+          <MetricDistributions profile={profile} analyses={analyses} />
+          <ColorScatter analyses={analyses} />
+        </div>
+      </>}
+      {enabled && photos.length > 0 && (
+        <section className="analysis-photos" aria-labelledby="photo-analysis-title">
+          <h3 id="photo-analysis-title">By photograph</h3>
+          <ul className="contact-sheet">
+            {photos.map(({ id, file, url, result }) => (
+              <li key={id}>
+                <div className="photo-frame">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt="" loading="lazy" />
+                </div>
+                {result && "analysis" in result && <Palette colors={result.analysis.palette} />}
+                <div className="photo-caption">
+                  <span className="photo-name" title={file.name}>{file.name}</span>
+                  {result && "analysis" in result ? <details className="photo-measurements">
+                    <summary>Measurements</summary>
+                    <dl>{METRICS.map((metric) => <div key={metric}>
+                      <dt>{labels[metric]}</dt>
+                      <dd>{metric === "warmth" ? `${signed(result.analysis.metrics[metric])} b*` : share(result.analysis.metrics[metric])}</dd>
+                    </div>)}</dl>
+                    <ul className="photo-colors mono">{result.analysis.palette.map(({ hex, proportion }, i) =>
+                      <li key={i}>{hex} {share(proportion)}</li>)}</ul>
+                  </details> : <span className={result ? "analysis-error" : "mono"}>{result ? result.error : "Pending"}</span>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <Methodology />
+    </section>
+  );
+}

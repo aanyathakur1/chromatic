@@ -16,7 +16,7 @@ export default function HomePage() {
           <h1 className="wordmark">CHROMATIC</h1>
           <div className="hero-intro">
             <h2>The mathematics<br />{" "}of taste.</h2>
-            <p>Build a photographic collection in your browser. Chromatic explores how color and tone can inform creative direction.</p>
+            <p>An experimental tool for visual intelligence. Extract the color DNA of your photographs, measure aesthetic compatibility, and compose collections through computational design.</p>
             <StudioLink />
           </div>
           <ChromaticFigure />
@@ -24,12 +24,11 @@ export default function HomePage() {
         <section className="methods" aria-labelledby="methods-title">
           <div className="methods-heading">
             <h2 id="methods-title">Inside the studio</h2>
-            <p className="mono">Upcoming tools</p>
           </div>
           <div className="methods-grid">
             {features.map(({ title, description, style }, index) => (
               <section className="method" key={title}>
-                <SectionLabel>0{index + 1} / {title}</SectionLabel>
+                <SectionLabel>0{index + 1}</SectionLabel>
                 <div className={`method-figure method-${style}`} aria-hidden="true">
                   {Array.from({ length: style === "compose" ? 9 : 5 }, (_, i) => <i key={i} />)}
                 </div>
