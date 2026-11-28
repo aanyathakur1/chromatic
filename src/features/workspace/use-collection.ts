@@ -16,7 +16,7 @@ export type Photo = {
   result?: AnalysisResponse;
 };
 
-export function useCollection() {
+export function useCollection(limit = MAX_PHOTOS, limitLabel = "Collection") {
   const photosRef = useRef<Photo[]>([]);
   const batchRef = useRef<AbortController | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
@@ -46,7 +46,7 @@ export function useCollection() {
     try {
       for (const [index, file] of files.entries()) {
         if (batch.signal.aborted) break;
-        if (photosRef.current.length >= MAX_PHOTOS) {
+        if (photosRef.current.length >= limit) {
           skipped = files.length - index;
           break;
         }
@@ -57,6 +57,10 @@ export function useCollection() {
           try {
             const { preview, width, height, pixels } = await decodePreview(file);
             if (batch.signal.aborted) break;
+            if (photosRef.current.length >= limit) {
+              skipped = files.length - index;
+              break;
+            }
             const photo = { id: crypto.randomUUID(), file, width, height, pixels, url: URL.createObjectURL(preview) };
             updatePhotos([...photosRef.current, photo]);
           } catch (error) {
@@ -65,7 +69,7 @@ export function useCollection() {
         }
         setProgress({ done: index + 1, total: files.length });
       }
-      if (skipped) issues.push(`Collection limit reached. ${skipped} ${skipped === 1 ? "file was" : "files were"} skipped.`);
+      if (skipped) issues.push(`${limitLabel} limit reached. ${skipped} ${skipped === 1 ? "file was" : "files were"} skipped.`);
       if (!batch.signal.aborted) setErrors(issues);
     } finally {
       if (batchRef.current === batch) batchRef.current = null;
@@ -73,11 +77,28 @@ export function useCollection() {
     }
   }
 
-  function removePhoto(id: string) {
+  function detachPhoto(id: string) {
     const photo = photosRef.current.find((item) => item.id === id);
-    if (!photo) return;
-    URL.revokeObjectURL(photo.url);
-    updatePhotos(photosRef.current.filter((item) => item.id !== id));
+    if (photo) updatePhotos(photosRef.current.filter((item) => item.id !== id));
+    return photo;
+  }
+
+  function removePhoto(id: string) {
+    const photo = detachPhoto(id);
+    if (photo) URL.revokeObjectURL(photo.url);
+  }
+
+  function receivePhoto(photo: Photo) {
+    if (photosRef.current.length >= limit) return false;
+    updatePhotos([...photosRef.current, photo]);
+    return true;
+  }
+
+  function transferPhoto(id: string, receive: (photo: Photo) => boolean) {
+    const photo = photosRef.current.find((item) => item.id === id);
+    if (!photo || !receive(photo)) return false;
+    detachPhoto(id);
+    return true;
   }
 
   function clearCollection() {
@@ -94,10 +115,10 @@ export function useCollection() {
     updatePhotos(photosRef.current.map((photo) => photo.id === result.id ? { ...photo, result } : photo));
   }, [updatePhotos]);
 
-  function retryAnalysis() {
+  function retryAnalysis(id?: string) {
     updatePhotos(photosRef.current.map((photo) =>
-      photo.result && "error" in photo.result ? { ...photo, result: undefined } : photo));
+      (id === undefined || id === photo.id) && photo.result && "error" in photo.result ? { ...photo, result: undefined } : photo));
   }
 
-  return { photos, errors, progress, addFiles, removePhoto, clearCollection, saveAnalysis, retryAnalysis };
+  return { photos, errors, progress, addFiles, removePhoto, receivePhoto, transferPhoto, clearCollection, saveAnalysis, retryAnalysis };
 }

@@ -1,12 +1,12 @@
 # Chromatic
 
-**Status** — Phase 2 implements browser-only image analysis and the Visual DNA workspace. Phase 1 is deployed on Vercel.
+**Status** — Phase 3 implements browser-only aesthetic matching and candidate ranking. Phase 2 is deployed on Vercel.
 
 **Deadline** — Wednesday, December 2, 2026, at 11:59 PM Eastern time.
 
 Chromatic turns visual preferences into measurable controls. A user builds a reference collection, sees its palette and tonal profile, evaluates a candidate photo, and arranges the reference photos in a three-column grid with optional position locks. The product should make clear what changed when the user adjusts a weight or optimizes the grid.
 
-Before Phase 1, the checkout had a README, a Node-oriented `.gitignore` with Next.js exclusions, and one commit (`52851bf`). Phase 1 adds the package manifest, static Next.js shell, local collection workspace, tests, and design system. The sampling, metrics, and palette sections below describe the implemented analysis. Candidate matching and grid optimization remain planned. The approved MVP cap is 24 photos.
+Before Phase 1, the checkout had a README, a Node-oriented `.gitignore` with Next.js exclusions, and one commit (`52851bf`). Phase 1 adds the package manifest, static Next.js shell, local collection workspace, tests, and design system. The sampling, metrics, and palette sections below describe the implemented analysis. Phase 3 adds candidate matching, with separate session limits of 24 references and 24 candidates. Grid optimization is planned for Phase 4.
 
 ## Stack and architecture
 
@@ -31,13 +31,14 @@ src/
     color.ts                   sRGB and Lab conversions, squared ΔE76
     analysis.ts                Pixel statistics and equal-photo collection profile
     palette.ts                 Seeded weighted clustering
+    matching.ts                Palette distances, tolerance, score and ranking
   workers/
     analysis.worker.ts         Per-photo analysis of transferred RGBA buffers
     protocol.ts                Typed requests and results keyed by photo ID
 tests/                         Algorithm fixtures and invariants
 ```
 
-The collection hook owns local files, preview URLs, downsampled sRGB buffers, and cached analysis outcomes keyed by the imported photo IDs. The Canvas adapter draws the original image separately at 128 pixels for analysis and up to 640 pixels for display. Starting analysis sends one transferable RGBA copy at a time to a dedicated worker. Collection changes keep completed results and analyze only newly added photographs. Removing a pending photograph cancels its job and stale results cannot reinsert deleted photos. The studio shares its state across the workspace section anchors. Reload clears the collection and its cache. The collection profile clusters at most 120 weighted centroids on the main thread.
+The collection hook owns local files, preview URLs, downsampled sRGB buffers, and cached analysis outcomes keyed by the imported photo IDs. The Canvas adapter draws the original image separately at 128 pixels for analysis and up to 640 pixels for display. Starting analysis sends one transferable RGBA copy at a time to a dedicated worker. Collection changes keep completed results and analyze only newly added photographs. Removing a pending photograph cancels its job and stale results cannot reinsert deleted photos. The Studio shell keeps both photo sets, the shared worker, analysis results, and match controls in memory across the four fragment-addressable views. Collection and candidate imports use the same ingestion hook with separate state. Promotion transfers ownership of a candidate's ID, preview URL, pixel sample, and any cached analysis outcome to the reference collection. Only successful reference analyses feed the collection profile. Reload clears the collection and its cache. The collection profile clusters at most 120 weighted centroids on the main thread.
 
 Next.js uses webpack for development and production builds. With the current Next.js lockfile, Turbopack emitted the worker URL as raw TypeScript, whereas webpack bundles the worker and its imports into exported JavaScript. Both routes remain static.
 
@@ -47,7 +48,7 @@ Use a photo-first workspace with a dominant three-column contact sheet and a com
 
 ### 1. Image sampling and metrics
 
-Support browser-decodable JPEG, PNG, and WebP. Start with a 24-photo reference cap plus one candidate, a 15 MiB per-file limit, and a 24-megapixel decoded-dimension limit checked after decode. The file limit is checked before decode. The dimension check cannot prevent allocations made by the decoder. Apply EXIF orientation once through the decode path and verify with an oriented JPEG fixture. Request an sRGB readback, preserve aspect ratio, and downsample to a 128-pixel long edge. Drop fully transparent pixels, weight remaining samples by alpha, and report an error if total sample weight is zero.
+Support browser-decodable JPEG, PNG, and WebP. The Studio supports up to 24 references and 24 candidates, a 15 MiB per-file limit, and a 24-megapixel decoded-dimension limit checked after decode. The file limit is checked before decode. The dimension check cannot prevent allocations made by the decoder. Apply EXIF orientation once through the decode path and verify with an oriented JPEG fixture. Request an sRGB readback, preserve aspect ratio, and downsample to a 128-pixel long edge. Drop fully transparent pixels, weight remaining samples by alpha, and report an error if total sample weight is zero.
 
 - **Brightness** is alpha-weighted mean CIELAB lightness, divided by 100.
 - **Saturation** is alpha-weighted mean HSV saturation computed from encoded sRGB. For a pixel with maximum channel value zero, saturation is zero.
@@ -70,25 +71,30 @@ Palette counts estimate visible color coverage after downsampling and subsamplin
 
 ### 3. Candidate fit and preference weights
 
-For palettes A and B, compute a symmetric coverage-weighted nearest-center distance:
+Match compares a candidate's Visual DNA to the analyzed reference subset. It uses the aggregated reference palette and the four reference metric means and population standard deviations. Each swatch's coverage is normalized within its palette to unit mass. Let A be the candidate with shares p and B the reference with shares q.
+
+- **Color similarity** uses symmetric coverage-weighted nearest-neighbor distance in CIELAB with ΔE76 as the ground distance. Each swatch finds its closest color in the other palette, and the two directed weighted means get equal weight. The full-penalty distance is 60 ΔE76.
+- **Color distribution** uses a deterministic finite-direction sliced Wasserstein-1 distance. Project both weighted palettes onto each of 13 unit directions (three Lab axes, six face diagonals and four body diagonals). For each direction, sort the combined projected centroids by coordinate and integrate the absolute difference of the cumulative shares, then average the 13 costs. This is exact one-dimensional optimal transport for each projection. The average approximates three-dimensional mass displacement and uses a full-penalty distance of 30 projected Lab units.
+- **Brightness, saturation, tonal contrast, and cool–warm** use absolute deviations from the reference means. Each full-penalty scale is the greater of two reference population standard deviations and a fixed floor. The floors are 0.35 for brightness, 0.45 for saturation, 0.35 for contrast, and 60 Lab b* units for cool–warm. This gives single-photo and zero-variance collections a finite tolerance and widens the score range for sufficiently diverse collections.
 
 ```text
-dPalette(A,B) = 0.5 × [Σᵢ pᵢ minⱼ ΔE76(Aᵢ,Bⱼ) + Σⱼ qⱼ minᵢ ΔE76(Bⱼ,Aᵢ)]
-dDistribution(A,B) = 0.5 × [TV(assign(A→B), q) + TV(assign(B→A), p)]
-d = [min(dPalette/60, 1), dDistribution, |Δbrightness|, |Δsaturation|, |Δcontrast|, min(|Δwarmth|/60, 1)]
-D = √(Σₖ wₖ dₖ² / Σₖ wₖ)
-fit = round(100 × (1 − D))
+dColor = 0.5 × [Σᵢ pᵢ minⱼ ΔE76(Aᵢ,Bⱼ) + Σⱼ qⱼ minᵢ ΔE76(Bⱼ,Aᵢ)]
+W₁(u) = Σₖ |F_A(xₖ) − F_B(xₖ)| × (xₖ₊₁ − xₖ)
+dDistribution = mean of W₁(u) over the 13 directions
+dMetric = |candidateMetric − referenceMean|
+component = 100 × (1 − clamp(distance / fullPenaltyScale, 0, 1))
+overall = Σₖ normalizedWeightₖ × componentₖ
 ```
 
-Compare the candidate's palette and metrics to the collection profile. Use the same distance function for photo pairs in the grid. The color similarity term measures the proximity of swatch locations with coverage weighting. For the color distribution term, assign each source swatch’s coverage to the closest destination swatch in Lab and sum the resulting shares per destination. Compare those shares to the actual destination shares using total variation (half the sum of absolute differences), then average across both directions. This detects coverage changes when the palettes share the same colors. Nearest-swatch boundaries can make the distance sensitive to small shifts when swatches are close. The fixed divisors of 60 Lab units are initial calibration parameters. They give scores a consistent scale across uploads. Check them on curated examples before tuning.
+Here xₖ are the ordered projected centroids and each F is the weighted cumulative distribution. Both palette measures support unequal palette sizes and are invariant to swatch ordering up to floating-point precision. Color similarity can be perfect when both palettes have the same color locations with different coverage. Transport charges for moving the excess mass, so that case can still have a low distribution score. Both metrics respond to shifts in swatch locations, which gives color some overlapping influence. The fixed projections have directional bias and can miss differences between distinct distributions that agree along the sampled directions. Palette compression and the reference mean can also hide small accents or multiple styles within a collection. The scales are heuristic starting values.
 
-Use approved defaults of **40% color similarity, 20% color distribution, 10% brightness, 10% saturation, 10% contrast, and 10% warmth**. Provide six customizable nonnegative weight controls and a reset in a later phase. Require at least one positive weight. Show a fit score out of 100 and surface the largest weighted squared differences with the candidate and reference values. The score expresses agreement with the selected reference and weights. It has no statistical calibration or universal aesthetic meaning.
+Default weights are 40% color similarity, 20% distribution, and 10% each for the scalar metrics. Controls divide nonnegative values by their sum and fall back to the defaults when every control is zero. Reset restores the slider defaults. Match ranks on the unrounded weighted mean, preserves import order for ties, and places unscored photos after scored results. The interface displays one decimal place, with heuristic bands at 80 and 60 on the displayed value. Explanations select the highest and lowest component scores in a fixed component order. A compatibility score expresses agreement with a selected reference and weights. It carries no probability calibration or judgment of artistic quality.
 
 ### 4. Three-column grid and position locks
 
 Use row-major indices `0..n−1` internally with three columns and one possibly incomplete final row. A lock maps a slot to a photo ID and is a hard constraint. Provide an accessible move/swap control and a lock toggle on occupied slots. Reject moves involving locked slots. Append new photos. On deletion, release the deleted photo's lock and any lock whose slot falls outside the new grid, notifying the user. Keep all other locked indices fixed and fill free slots in the remaining photos' relative order.
 
-Precompute pairwise weighted distances and build edges between occupied horizontal and vertical neighbors. Skip row wraps, diagonals, and empty cells. Minimize the following average edge energy:
+In Phase 4, define a symmetric pairwise distance using the matching components with fixed tolerances before precomputing weighted distances. Build edges between occupied horizontal and vertical neighbors. Skip row wraps, diagonals, and empty cells. Minimize the following average edge energy:
 
 ```text
 E(order) = mean over occupied edges (D(photoᵢ, photoⱼ) − t)²
@@ -104,18 +110,26 @@ Initialize from the current valid order. Sample two distinct unlocked positions 
 | --- | --- | --- |
 | Nov 28–29 | Scaffold and local ingestion | Static export builds and runs. The landing page opens the studio. Browse or drop multiple supported files, preview them in a three-column grid, remove individual photos, and clear the collection. Show count, metadata, loading, empty and error states. The layout works on desktop and mobile, and import makes no image-dependent network requests. |
 | Nov 30 | Analysis and collection identity | Show four metrics, proportional swatches, and a labeled Lab scatter plot. Verify conversion, alpha weighting, orientation, deterministic clustering, and equal-photo weighting. Candidate fit remains a later phase. |
-| Dec 1 | Preferences, positioning, and annealing | Users can move and lock photos with keyboard controls. Optimization preserves every ID and lock, handles incomplete rows and no-op cases, and returns energy at or below the starting energy. Compare against exhaustive feasible orders for a small fixture to characterize search quality. |
+| Dec 1 | Candidate matching and preferences | Rank local candidates, explain six components, adjust weights, and promote candidates into the reference collection. |
+| Dec 2 | Positioning and annealing | Users can move and lock photos with keyboard controls. Optimization preserves every ID and lock, handles incomplete rows and no-op cases, and returns energy at or below the starting energy. Compare against exhaustive feasible orders for a small fixture to characterize search quality. |
 | Dec 2, aim for feature freeze by 5 PM | Polish and verify | Complete the end-to-end demo in a production build. Check keyboard navigation, mobile overflow, decode errors, and local-only behavior in Chrome and Safari where available. On a documented laptop/browser, profile a 24-photo batch and target grid optimization under one second while the UI remains responsive. Reserve the evening for fixes and demo rehearsal before 11:59 PM. |
 
 MVP completion means local import and removal, four metrics and dominant colors, collection identity, candidate fit with a component breakdown, six feature weights and one grid preference, a three-column grid, explicit moves and locks, and annealing with a before/after objective. Use a small curated or synthetic fixture set for verification. If time slips, ship the local demo with the core workflow and defer deployment and optional polish.
 
-Stretch scope includes Vercel deployment, export, local saved sessions, drag-and-drop reordering, presets, batch candidate ranking, richer palette comparison with optimal transport, and crop-aware or composition-aware grid objectives.
+Stretch scope includes Vercel deployment, export, local saved sessions, drag-and-drop reordering, presets, and crop-aware or composition-aware grid objectives.
 
 ## Phase 2 verification
 
 - `npm run build` exported static HTML for the landing and Studio routes and bundled the analysis worker as JavaScript. `npm run lint`, `npm run typecheck`, and `npm test` passed. The 14 automated tests include the four Phase 1 ingestion tests and ten analysis fixtures covering sRGB/Lab references and byte round trips, solid and mixed colors, alpha, deterministic clustering with an empty-center case, tone metrics, and collection add/remove and weighting.
 - Headless Chromium 156 against the production export verified picker and drag-and-drop imports, an EXIF-rotated JPEG, transparent-image errors and retry, worker execution and cache reuse across section navigation, automatic analysis on add, removal and clearing, and no off-origin requests. Both routes were checked for overflow from 320 to 1440 CSS pixels, including the three-column mobile contact sheet.
 - Browser verification was limited to Chromium. Canvas resampling, color handling, and decoder performance can vary across browsers. The 24 MP dimension check occurs after decode.
+
+## Phase 3 verification
+
+- All 24 Node tests pass, including 10 matching fixtures. They cover identical and dissimilar profiles, swatch reordering, unequal palette sizes, coverage changes, normalization, zero variance and variable references, weights, ranking, and reference replacement.
+- Lint, standalone TypeScript checking, and the webpack static export pass. The export serves both the landing and Studio routes and runs the bundled analysis worker.
+- Headless Chromium 156 passed the integration test against the export. It exercised separate multi-file upload, invalid-file handling, analysis failure and retry, an empty reference, ranking, weight adjustment and reset, navigation history, candidate promotion, reference removal and clearing, and Match layout at 320, 768, and 1440 CSS pixels. Adjusting weights, navigating, and promoting an analyzed candidate caused no new worker jobs. Observed requests were local asset reads or browser blob reads, with no request bodies.
+- Phase 3 browser verification covered Chromium. The normalization scales and compatibility bands have synthetic fixture coverage and remain heuristic for real collections.
 
 ## Risks and decisions to review
 
@@ -125,6 +139,6 @@ Stretch scope includes Vercel deployment, export, local saved sessions, drag-and
 | Cross-browser color, orientation, and worker behavior | Verify sRGB and orientation fixtures, actual Safari and Chrome behavior where available, and worker loading in the production export. Expect small resampling and color-management differences. |
 | Multimodal collections and score interpretation | A single mean can sit between distinct visual styles. Show swatches and component differences to make the approximation visible. Treat thresholds as design parameters and tune on controlled examples. |
 | Optimizer quality under narrow constraints | Test adversarial locks and incomplete rows, retain the best result, and inspect objective changes on a curated sequence. Manual positioning remains available. |
-| Schedule and interaction complexity | Keep one workspace, one reference collection, one candidate, fixed three columns, and button-based moves. Freeze optional work until the end-to-end path passes. |
+| Schedule and interaction complexity | Keep one workspace, one reference collection, a capped candidate list, fixed three columns, and button-based moves. Freeze optional work until the end-to-end path passes. |
 
 The static browser-only architecture, 24-photo cap, Lab-based cool–warm proxy, six default weights, and preservation of still-valid locked positions on removal are approved. See DESIGN.md for the visual system.

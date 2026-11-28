@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Next.js. The landing page links to the studio at `/studio/`. Add JPEG, PNG, or WebP files by browsing or dropping them onto the contact sheet upload area. Choose **Analyze collection** to see palettes, brightness, saturation, tonal contrast, and a cool–warm proxy. Photos and analysis stay in the browser session.
+Open the local URL printed by Next.js. The landing page links to the studio at `/studio/`. Add JPEG, PNG, or WebP files by browsing or dropping them onto the contact sheet upload area. Choose **Analyze collection** to see palettes, brightness, saturation, tonal contrast, and a cool–warm proxy. Open **Match** to upload and rank separate candidates, inspect their compatibility with the analyzed reference collection, adjust the six metric weights, or move a candidate into the collection. Photos, analysis, and preferences stay in the browser session.
 
 ```sh
 npm run lint
@@ -23,5 +23,17 @@ npm run build
 ```
 
 The webpack production build bundles the local analysis worker and writes static files to `out/`. Serve that folder with a static HTTP server.
+
+To run the Chromium integration test against the export, install Playwright Core into a temporary directory and use a local Chromium binary. Run the server and the test in separate terminals.
+
+```sh
+python3 -m http.server 4173 --bind 127.0.0.1 --directory out
+```
+
+```sh
+npm install --prefix /tmp/chromatic-browser --cache /tmp/chromatic-npm playwright-core
+PLAYWRIGHT_MODULE=/tmp/chromatic-browser/node_modules/playwright-core/index.mjs \
+  CHROMIUM_PATH=/usr/bin/chromium node --test tests/studio.browser.mjs
+```
 
 See [PROJECT.md](PROJECT.md) for the architecture and roadmap and [DESIGN.md](DESIGN.md) for the visual system.
