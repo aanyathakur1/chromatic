@@ -211,7 +211,7 @@ test("Studio restores local data across reloads and Chromium restarts", async ()
     await page.getByRole("link", { name: "Analyze collection" }).click();
     await page.getByText("4 of 4 photographs analyzed.").waitFor();
     await page.getByText("By photograph · 4").click();
-    await page.getByText("Measurements").first().click();
+    await page.locator(".photo-measurements").getByText("Measurements", { exact: true }).first().click();
     assert.ok(await page.locator(".photo-measurements dd:visible").count());
     await page.getByText("By photograph · 4").click();
     await open(/Match/);

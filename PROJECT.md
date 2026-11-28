@@ -1,6 +1,6 @@
 # Chromatic
 
-**Status** — Phase 5A adds Compose viewing modes and PNG export, Match presets, and Studio usability refinements.
+**Status** — Phase 5B adds a generative Visual Fingerprint, interactive Color Map, and curated sample collections. Phase 5A established the current Studio layout and persistence.
 
 **Deadline** — Wednesday, December 2, 2026, at 11:59 PM Eastern time.
 
@@ -203,6 +203,35 @@ The optimizer runtime includes objective setup within the worker. The message ro
 Display already used 640-pixel browser-generated previews. The longest main-thread tasks appeared during original-image import and analysis. The maximum case still has variable import stalls, while live weights typically paint within one frame and interaction samples had no long tasks. The import write counts reflect photo ingestion, analysis-result commits, and preference changes. Phase 5A avoids rerendering unchanged workspaces on unrelated state updates, reuses Match ranking across unrelated renders, and memoizes Compose's current score. The measurements show mixed latency changes on this synthetic workload. Image decoding and storage behavior vary by device, and the data do not establish the cause of the reported intermittent slowness.
 
 The 35 Node tests, lint, standalone TypeScript check, and production static export passed. Four Chromium integration tests exercised the exported application at normal zoom from 320 to 1440 CSS pixels. They cover presets and manual weights, lock and move controls, matching crops in Compare, download dimensions and pixel content from the original files, preference and cache restoration, v1 migration, and v2 manifest compatibility. Additional browsers and device performance remain unmeasured.
+
+## Phase 5B Visual Fingerprint
+
+The fingerprint is a procedural artwork based on measured CIELAB values and photo metrics. Its placement, shape, and texture are artistic mappings with no calibration as measures of taste. The Color Map remains the direct a*/b* projection of the per-photo centroids with exact source photo membership. In the collection view, dot area is proportional to its within-photo coverage divided by the analyzed photo count. In the single-photo view, dot area is proportional to within-photo coverage. The inspector reports those weights explicitly and identifies the source of each centroid. The figure uses per-photo centroids exclusively.
+
+Each successful photo contributes a canonical record of its four metrics and its ordered palette’s full-precision Lab triples and weights. Sort these records lexically by their serialized values before aggregating the fingerprint profile with the existing equal-photo clustering. The sorted records feed a 32-bit FNV-1a seed for the existing seeded random generator. Names, photo IDs, metadata, order of import, and collection name never enter that seed. Analysis displays the same canonical collection profile used on the poster. Swatches receive 9,600 particles in total through largest-remainder rounding of coverage quotas, with ties resolved in palette order. Each particle uses its swatch’s sRGB display color.
+
+In the 1,200 × 520 logical frame, the swatch center is `(600 + 2.25a* + 1.8(L* − 50), 260 − 1.24b* − 0.65(L* − 50))`. For each group, the reach is `155 + 135√coverage`. A signed coordinate `t` in [−1, 1] comes from the mean of three independent uniforms, remapped from [0, 1]. The curve uses radius `reach × (0.24 + 0.76|t|)`, oriented by the sign of `t`. Its angle combines a seeded phase, mean warmth divided by 125, swatch terms `a*/95 − b*/130`, and winding `t × (1.15 + 2.8 × mean saturation)`. Eleven seeded strands have small angle and vertical offsets. Vertical displacement scales the circular projection by 0.53 and bends it by `0.36 × opening × sin(πt)`, where `opening = 45 + 155 × min(1, mean contrast + between-photo brightness deviation)`.
+
+For dispersion, each per-photo centroid is assigned to its nearest collection swatch in ΔE76. Take the coverage-weighted root mean square residual in Lab and cap it at 35 Lab units. Add a 7-unit baseline and multiply the result by `0.55 + |t|`. Each axis gets independent triangular noise at that scale. This approximation measures spread between available centroids and their assigned swatch. Pixel-level within-cluster variance is absent from the cached analysis. The composition scales about the plate center by 1.48 and uniformly fits back inside a 24-unit inset if necessary. Particle size uses a seeded, squared-uniform distribution. An empty analysis displays guidance, and a single swatch still produces a field using the minimum dispersion and its measured color.
+
+Canvas reuses the same coordinates for the on-screen preview and both PNG exports. The artwork exports at 2,400 × 1,040 and the editorial poster at 2,400 × 2,800. PNG pixels are reproducible for the same inputs in the tested browser. Decoder and resampling differences can change input features across browsers, and font and rasterization differences can change encoded output. Generation consumes the current reference results and is memoized across name, Color Map, candidate, and preference changes. The Canvas redraws when the fingerprint changes. The collection name is an optional field on the existing IndexedDB manifest, compatible with older records.
+
+Afterglow, Blue Hour, and Chroma each include six references and three candidates. Downloads are same-origin static assets. Sample loading validates and decodes both sets before the application switches their membership in one React update, then uses the standard worker and IndexedDB pathways. Existing photos in either set require explicit replacement confirmation. Failed preparation and conflicting photo-set edits preserve the existing photo sets. Creator, source, license, and modification records appear in [sample photography credits](public/samples/credits.html). The bundled files match the bytes and SHA-256 records in the pinned [Moquette Backgrounds collection manifest](https://github.com/moquette/backgrounds/blob/94ea67657c9a70afc899a2d3d24201d41bcd2c62/collection.json).
+
+### Phase 5B verification
+
+Measured the fully analyzed workspace after an IndexedDB reload at 1440 × 900 and normal zoom in headless Chromium 156 on an Intel Xeon Platinum 8370C cloud host. The representative set used six Chroma references. The capacity fixture used six Afterglow references plus 18 re-imported preview derivatives. Each row is one recorded browser sample in milliseconds.
+
+| Analyzed references | Fingerprint generation | Canvas drawing |
+| --- | ---: | ---: |
+| 6 | 11.0 | 9.3 |
+| 24 | 12.6 | 4.0 |
+
+Generation includes canonicalization, reclustering, allocation, sampling, and fitting. Draw time covers the Canvas 2D calls. The measurements omit decoding, worker analysis, PNG encoding, and browser compositing. Timing varies with hardware, browser scheduling, and collection geometry. Each frame submits 9,600 marks, regardless of the number of photographs.
+
+The Node suite covers order and filename invariance, determinism, proportional allocation, spatial differences, and empty, single-photo, monochromatic, and saturated profiles. Chromium covers picker and sample imports, confirmed replacement and cancellation, failed replacement during candidate preparation, Color Map hover, keyboard and touch, collection name persistence, and byte-identical PNG output across viewport sizes. The existing Studio suite covers the recovery, migration, Match, and Compose workflows on the production static export. Chromium is the browser exercised for Phase 5B.
+
+Review the captured [Afterglow](docs/phase-5b/fingerprint-afterglow.png), [Blue Hour](docs/phase-5b/fingerprint-blue-hour.png), [Chroma](docs/phase-5b/fingerprint-chroma.png), and [mobile Chroma](docs/phase-5b/fingerprint-mobile.png) figures.
 
 ## Risks and decisions to review
 

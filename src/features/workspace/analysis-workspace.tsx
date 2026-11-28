@@ -1,6 +1,8 @@
-import { memo } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { METRICS, type CollectionProfile, type Metric, type PhotoAnalysis } from "@/domain/analysis";
 import { Palette, share } from "./palette-strip";
+import { generateFingerprint, type Fingerprint } from "@/domain/fingerprint";
+import { VisualFingerprint } from "./visual-fingerprint";
 import type { Photo } from "./use-collection";
 
 const labels: Record<Metric, string> = {
@@ -44,28 +46,78 @@ function MetricDistributions({ profile, analyses }: { profile: CollectionProfile
 
 const grid = [-100, -50, 0, 50, 100];
 
-function ColorScatter({ analyses }: { analyses: PhotoAnalysis[] }) {
-  const points = analyses.flatMap(({ palette }) => palette).sort((a, b) => b.proportion - a.proportion);
+type AnalyzedPhoto = { id: string; name: string; analysis: PhotoAnalysis };
+
+function ColorScatter({ photos }: { photos: AnalyzedPhoto[] }) {
+  const viewSelect = useRef<HTMLSelectElement>(null);
+  const [photoId, setPhotoId] = useState("");
+  const [activeKey, setActiveKey] = useState("");
+  const selected = photos.find(({ id }) => id === photoId);
+  const visible = selected ? [selected] : photos;
+  const points = visible.flatMap(({ id, name, analysis }) =>
+    analysis.palette.map((swatch, i) => ({ ...swatch, key: `${id}-${i}`, id, name, i })))
+    .sort((a, b) => b.proportion - a.proportion);
+  const active = points.find(({ key }) => key === activeKey);
 
   return (
     <figure className="scatter-sheet">
-      <h3>Color map</h3>
-      <figcaption>Each dot marks the center color of one palette cluster from one photograph. Larger dots represent colors that cover more of that photograph. Every photograph contributes equally.</figcaption>
-      <svg viewBox="0 0 330 310" role="img" aria-label="Color map of photo palette clusters. Green to red runs left to right. Blue to yellow runs bottom to top.">
+      <span className="mono figure-index">Fig. 02</span>
+      <h3>Color Map</h3>
+      <figcaption>Each dot is a measured palette center from one photograph. The a* axis runs green to red and b* runs blue to yellow. Lightness is omitted.</figcaption>
+      <label className="analysis-field">
+        Photograph view
+        <select ref={viewSelect} value={selected?.id ?? ""} onChange={(event) => {
+          setPhotoId(event.currentTarget.value);
+          setActiveKey("");
+        }}>
+          <option value="">Whole collection</option>
+          {photos.map(({ id, name }, i) => <option key={id} value={id}>{i + 1} · {name}</option>)}
+        </select>
+      </label>
+      <svg viewBox="0 0 330 310" role="group" aria-label="CIELAB palette clusters">
         <rect x="45" y="25" width="240" height="240" className="scatter-frame" />
         {grid.map((tick) => <g key={tick} className={tick === 0 ? "scatter-origin" : "scatter-grid"}>
           <path d={`M${165 + tick} 25v240 M45 ${145 - tick}h240`} />
           <text x={165 + tick} y="281" textAnchor="middle">{tick}</text>
           <text x="39" y={149 - tick} textAnchor="end">{tick}</text>
         </g>)}
-        {points.map(({ lab: [, a, b], hex, proportion }, i) => (
-          <circle key={i} cx={165 + a} cy={145 - b} r={Math.sqrt(proportion / analyses.length) * 24} fill={hex} className="scatter-point">
-            <title>{hex} · a* {signed(a)} · b* {signed(b)} · {share(proportion / analyses.length)}</title>
-          </circle>
+        {points.map(({ lab: [, a, b], hex, proportion, key, name, i }) => (
+          <g key={key} role="button" tabIndex={0} aria-pressed={key === activeKey}
+            aria-label={`${name}, color ${i + 1}, ${hex}, ${share(proportion)} photo coverage`}
+            className="scatter-control"
+            onPointerEnter={() => setActiveKey(key)} onFocus={() => setActiveKey(key)}
+            onClick={() => setActiveKey(key)} onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                setActiveKey(key);
+              }
+            }}>
+            <circle cx={165 + a} cy={145 - b} r={Math.max(10, Math.sqrt(proportion / visible.length) * 24)}
+              fill="transparent" />
+            <circle cx={165 + a} cy={145 - b} r={Math.sqrt(proportion / visible.length) * 24}
+              fill={hex} className="scatter-point" />
+          </g>
         ))}
         <text x="165" y="301" textAnchor="middle">Green ← a* → Red</text>
         <text transform="translate(12 145) rotate(-90)" textAnchor="middle">Blue ← b* → Yellow</text>
       </svg>
+      <label className="analysis-field">Inspect a plotted color
+        <select value={active?.key ?? ""} onChange={(event) => setActiveKey(event.currentTarget.value)}>
+          <option value="">Choose a color</option>
+          {points.map(({ key, name, i, hex }) => <option value={key} key={key}>{hex} · {name} · {i + 1}</option>)}
+        </select>
+      </label>
+      <div className="scatter-detail" role="status">{active ? <>
+        <strong className="mono">{active.hex}</strong> · {share(active.proportion)} of {active.name}
+        {!selected && <> · {share(active.proportion / photos.length)} collection weight</>}
+        <br /><span className="mono">L* {signed(active.lab[0])} · a* {signed(active.lab[1])} · b* {signed(active.lab[2])}</span>
+      </> : "Choose a dot to see its coverage and source photograph."}</div>
+      {!selected && active && <button className="action action-secondary" type="button"
+        onClick={() => {
+          setPhotoId(active.id);
+          viewSelect.current?.focus();
+        }}>Show source photograph</button>}
+
     </figure>
   );
 }
@@ -101,21 +153,45 @@ function Methodology() {
   );
 }
 
-export const AnalysisWorkspace = memo(function AnalysisWorkspace({ photos, profile, enabled, pending, start, retry }: {
+export const AnalysisWorkspace = memo(function AnalysisWorkspace({ photos, name, setName, enabled, pending, start, retry }: {
   photos: Photo[];
-  profile: CollectionProfile | null;
+  name: string;
+  setName: (name: string) => void;
   enabled: boolean;
   pending: boolean;
   start: () => void;
   retry: () => void;
 }) {
-  const analyses = photos.flatMap(({ result }) => result && "analysis" in result ? [result.analysis] : []);
+  const analyzed = useMemo(() => photos.flatMap(({ id, file, result }) =>
+    result && "analysis" in result ? [{ id, name: file.name, analysis: result.analysis }] : []), [photos]);
+  const analyses = useMemo(() => analyzed.map(({ analysis }) => analysis), [analyzed]);
+  const fingerprintInput = useMemo(() => JSON.stringify(analyses), [analyses]);
+  const [generated, setGenerated] = useState<{ input: string; fingerprint: Fingerprint | null } | null>(null);
+  useEffect(() => {
+    if (fingerprintInput === "[]") return;
+    let canceled = false;
+    queueMicrotask(() => {
+      if (canceled) return;
+      const start = performance.now();
+      const fingerprint = generateFingerprint(JSON.parse(fingerprintInput) as PhotoAnalysis[]);
+      performance.measure("chromatic-fingerprint-generation", { start });
+      setGenerated({ input: fingerprintInput, fingerprint });
+    });
+    return () => { canceled = true; };
+  }, [fingerprintInput]);
+  const fingerprint = generated?.input === fingerprintInput ? generated.fingerprint : null;
+  const profile = fingerprint?.profile;
   const errors = photos.filter(({ result }) => result && "error" in result).length;
 
   return (
     <section id="analysis" className="analysis-workspace" aria-labelledby="analysis-title" tabIndex={-1}>
       <div className="collection-heading">
         <h2 id="analysis-title">Visual DNA</h2>
+        <label className="analysis-field collection-name">
+          Collection name
+          <input value={name} maxLength={80} placeholder="Untitled collection"
+            onChange={(event) => setName(event.currentTarget.value)} />
+        </label>
       </div>
       <div className="analysis-status">
         <p role="status">
@@ -126,7 +202,8 @@ export const AnalysisWorkspace = memo(function AnalysisWorkspace({ photos, profi
         {!enabled && photos.length > 0 && <button className="action action-primary" type="button" onClick={start}>Analyze collection</button>}
         {errors > 0 && !pending && <button className="action action-secondary" type="button" onClick={retry}>Retry unavailable</button>}
       </div>
-      {profile && <>
+      {profile && fingerprint && <>
+        <VisualFingerprint fingerprint={fingerprint} name={name} />
         <div className="analysis-figures">
           <div className="analysis-overview">
             <section className="collection-palette" aria-labelledby="palette-title">
@@ -136,7 +213,7 @@ export const AnalysisWorkspace = memo(function AnalysisWorkspace({ photos, profi
             </section>
             <MetricDistributions profile={profile} analyses={analyses} />
           </div>
-          <ColorScatter analyses={analyses} />
+          <ColorScatter photos={analyzed} />
         </div>
       </>}
       {enabled && photos.length > 0 && (

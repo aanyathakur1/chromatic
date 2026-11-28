@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { formatBytes, MAX_PHOTOS } from "@/domain/collection";
 import { useCollection, type Photo } from "./use-collection";
 import { useWorkspaceStorage } from "./use-workspace-storage";
@@ -14,6 +14,9 @@ import { EMPTY_COMPOSITION, reconcileLayout } from "@/domain/composition-layout"
 import { COMPOSITION_MODES, type CompositionMode } from "@/domain/composition";
 import { DEFAULT_COMPOSE_DISPLAY, restoreComposeDisplay, restoreMatchPreset, type MatchPreference } from "@/domain/studio-preferences";
 import { AnalysisWorkspace } from "./analysis-workspace";
+
+import samples from "@/domain/sample-collections.json";
+import { prepareSample, type SampleCollection } from "@/browser/sample-collections";
 
 const sections = ["Collection", "Analysis", "Match", "Compose"];
 const sectionId = (name: string) => name.toLowerCase();
@@ -52,6 +55,7 @@ export function CollectionWorkspace() {
   const reference = useCollection();
   const { photos, errors, progress, addFiles, removePhoto, clearCollection, retryAnalysis } = reference;
   const candidates = useCollection(MAX_PHOTOS, "Candidate");
+  const [collectionName, setCollectionName] = useState("");
   const [weights, setWeights] = useState(DEFAULT_WEIGHTS);
   const [matchPreset, setMatchPreset] = useState<MatchPreference>("Balanced");
   const [composeDisplay, setComposeDisplay] = useState(DEFAULT_COMPOSE_DISPLAY);
@@ -109,6 +113,7 @@ export function CollectionWorkspace() {
     setMatchPreset(restoreMatchPreset(settings.weights, settings.matchPreset));
     setComposeDisplay(restoreComposeDisplay(settings.composeDisplay));
     setWeights(settings.weights);
+    setCollectionName(settings.collectionName ?? "");
     setCompactPhotos(settings.compactPhotos ?? (settings.largePhotos === false));
     if (settings.composition) {
       const { mode, ...layout } = settings.composition;
@@ -123,16 +128,64 @@ export function CollectionWorkspace() {
     }
   }, [restoreCandidates, restoreReference]);
   const preferences = useMemo(() => ({
-    weights, matchPreset, composeDisplay, analysisEnabled, compactPhotos, detailedMatch, weightsOpen, section: activeSection,
+    collectionName, weights, matchPreset, composeDisplay, analysisEnabled, compactPhotos, detailedMatch, weightsOpen, section: activeSection,
     composition: { ...composition.layout, mode },
-  }), [weights, matchPreset, composeDisplay, analysisEnabled, compactPhotos, detailedMatch, weightsOpen, activeSection, composition.layout, mode]);
+  }), [collectionName, weights, matchPreset, composeDisplay, analysisEnabled, compactPhotos, detailedMatch, weightsOpen, activeSection, composition.layout, mode]);
   const { ready, status } = useWorkspaceStorage(photos, candidates.photos, preferences, restoreWorkspace);
   const [confirmAll, setConfirmAll] = useState(false);
+  const [sampleToConfirm, setSampleToConfirm] = useState<SampleCollection | null>(null);
+  const [sampleLoading, setSampleLoading] = useState("");
+  const [sampleError, setSampleError] = useState("");
+  const sampleRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => sampleRequest.current?.abort(), []);
+
+  async function loadSample(sample: SampleCollection, confirmed = false) {
+    if (sampleRequest.current) return;
+    const referenceIds = reference.membershipSnapshot();
+    const candidateIds = candidates.membershipSnapshot();
+    if (referenceIds === null || candidateIds === null) return;
+    if (!confirmed && (referenceIds !== "[]" || candidateIds !== "[]")) {
+      setSampleToConfirm(sample);
+      return;
+    }
+
+    const request = new AbortController();
+    sampleRequest.current = request;
+    setSampleToConfirm(null);
+    setSampleLoading(sample.name);
+    setSampleError("");
+    try {
+      const prepared = await prepareSample(sample, request.signal);
+      if (reference.membershipSnapshot() !== referenceIds || candidates.membershipSnapshot() !== candidateIds) {
+        throw new Error("The photo sets changed while preparing the sample. Try again.");
+      }
+      reference.replaceWithDecoded(prepared.references);
+      candidates.replaceWithDecoded(prepared.candidates);
+      setCollectionName(sample.name);
+      setAnalysisEnabled(true);
+      setComposition(EMPTY_COMPOSITION);
+      setReleaseNotice("");
+      setMatchNotice("");
+      setConfirmClear(false);
+      window.history.pushState(null, "", "#analysis");
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+      requestAnimationFrame(() => document.getElementById("analysis")?.focus());
+    } catch (error) {
+      if (!request.signal.aborted) setSampleError(error instanceof Error ? error.message : "Sample import failed.");
+    } finally {
+      sampleRequest.current = null;
+      setSampleLoading("");
+    }
+  }
 
   function clearAllWorkspaceData() {
+    sampleRequest.current?.abort();
+    setSampleToConfirm(null);
+    setSampleError("");
     clearCollection();
     candidates.clearCollection();
     setWeights(DEFAULT_WEIGHTS);
+    setCollectionName("");
     setMatchPreset("Balanced");
     setComposeDisplay(DEFAULT_COMPOSE_DISPLAY);
     setAnalysisEnabled(false);
@@ -285,9 +338,29 @@ export function CollectionWorkspace() {
                 </div>
               )}
               {photos.length > 0 && <ContactSheet photos={photos} compactPhotos={compactPhotos} removePhoto={removePhoto} />}
+              <details className="sample-studies" open={photos.length === 0 || undefined}>
+                <summary>Sample collections</summary>
+                <div className="sample-options">
+                  {samples.map((sample) => <div key={sample.name}>
+                    <button className="action action-secondary" type="button" onClick={() => void loadSample(sample)}
+                      disabled={Boolean(progress || candidates.progress || sampleLoading)}>{sample.name}</button>
+                    <p>{sample.description}</p>
+                  </div>)}
+                </div>
+                <a className="mono" href="/samples/credits.html" target="_blank" rel="noreferrer">Photography credits <span className="sr-only">(opens in a new tab)</span></a>
+              </details>
+              {sampleToConfirm && <div className="clear-confirm" role="group" aria-label="Confirm sample replacement">
+                <p>Replace your reference and candidate photos with {sampleToConfirm.name}?</p>
+                <button className="action action-primary" type="button"
+                  disabled={Boolean(progress || candidates.progress)}
+                  onClick={() => void loadSample(sampleToConfirm, true)}>Replace with sample</button>
+                <button className="action action-secondary" type="button" onClick={() => setSampleToConfirm(null)}>Cancel</button>
+              </div>}
+              {sampleLoading && <p role="status">Preparing {sampleLoading}…</p>}
+              {sampleError && <p role="alert">{sampleError}</p>}
             </section>
             <div hidden={activeSection !== "#analysis"}>
-              <AnalysisWorkspace photos={photos} profile={profile} enabled={enabled} pending={Boolean(pending)}
+              <AnalysisWorkspace photos={photos} name={collectionName} setName={setCollectionName} enabled={enabled} pending={Boolean(pending)}
                 start={startAnalysis} retry={retryAnalysis} />
             </div>
             <div hidden={activeSection !== "#match"}>
@@ -296,7 +369,7 @@ export function CollectionWorkspace() {
                 setPreset={setMatchPreset} notice={matchNotice} detailedView={detailedMatch} setDetailedView={setDetailedMatch}
                 weightsOpen={weightsOpen} setWeightsOpen={setWeightsOpen} promote={promote} />
             </div>
-            {ready && activeSection === "#compose" && <ComposeWorkspace photos={photos} history={composition}
+            {ready && activeSection === "#compose" && <ComposeWorkspace photos={photos} collectionName={collectionName} history={composition}
               setHistory={setComposition} mode={mode} setMode={setMode} display={composeDisplay} setDisplay={setComposeDisplay} releaseNotice={releaseNotice}
               retryAnalysis={retryAnalysis} />}
           </div>

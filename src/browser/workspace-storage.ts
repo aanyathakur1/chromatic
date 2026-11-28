@@ -11,6 +11,7 @@ const ANALYSIS_VERSION = 1;
 
 export type WorkspacePreferences = {
   weights: ComponentValues;
+  collectionName?: string;
   matchPreset?: MatchPreference;
   composeDisplay?: ComposeDisplay;
   analysisEnabled: boolean;

@@ -34,6 +34,14 @@ The wordmark spans the landing frame. The tagline and action sit beside the dark
 - Show overall and component scores together and name the active mode’s priorities. Keep proposed layouts separate until accepted and keep undo visible. Place formulas and color definitions behind disclosures.
 - Keep buttons and links visibly focusable. Use live status for imports and storage operations, alerts for import errors, and named removal buttons. Ask for confirmation before clearing local data. Limit motion to brief state transitions and respect reduced-motion preferences.
 
+## Analysis figures and export
+
+Figure 01 sets the organic Canvas plate beside a short editorial caption and two PNG actions. The composition uses translucent square marks and negative space so colors, density, and field shape carry the visual hierarchy. On phones the caption sits below the plate. Collection measurements follow immediately after the figure, and the existing photo measurements remain in their disclosure. The figure numbers distinguish the generative plate and the analytical Color Map. In Figure 02, a cobalt outline marks the inspected color. A photo selector and color selector provide touch and keyboard access to points, including overlapping centroids. The detail line shows the source filename, coverage, and L*, a*, and b*.
+
+The 2,400 × 2,800 poster uses an off-white field, near-black text, a full-width rule, and monospaced figure and measurement labels. The collection name sits under “An anatomy of taste.” The measured palette, photo count, and scalar metrics follow the plate above the Chromatic tagline. Artwork-only export uses the full 2,400 × 1,040 plate. Both exports use the same fingerprint model and draw at fixed dimensions. Existing reduced-motion rules apply to Studio controls, and the figures are static.
+
+The sample studies sit beneath Collection’s existing tools and contact sheet. They contrast warm sunset and stone, cool urban structures, and strong colors across architecture and landscapes. The photography credit link opens the local attribution page.
+
 ## Local data
 
 Studio discloses local storage in the application shell and in the Local data menu on small screens. Restore the user’s last workspace and views on load. Honor a workspace link that includes a section. Show restoration and storage failures near the workspace without shifting the rankings while weight changes are saved. Clear Collection removes references. Clear All Workspace Data removes references, candidates, and their analyses and resets preferences.
