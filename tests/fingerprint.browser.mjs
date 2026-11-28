@@ -92,16 +92,24 @@ test("sample photos drive the fingerprint, interactive map and deterministic exp
       }
       const art = await read(artwork, [0, 0, 2400, 1040]);
       const mounted = await read(poster, [120, 665, 2160, 936]);
+      ctx.drawImage(document.querySelector(".fingerprint-sheet canvas"), 0, 0, canvas.width, canvas.height);
+      const preview = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
       let colored = 0;
-      let error = 0;
+      let posterError = 0;
+      let previewError = 0;
       for (let i = 0; i < art.length; i += 4) {
         if (art[i] !== art[0] || art[i + 1] !== art[1] || art[i + 2] !== art[2]) colored++;
-        error += Math.abs(art[i] - mounted[i]) + Math.abs(art[i + 1] - mounted[i + 1]) + Math.abs(art[i + 2] - mounted[i + 2]);
+        for (let channel = 0; channel < 3; channel++) {
+          posterError += Math.abs(art[i + channel] - mounted[i + channel]);
+          previewError += Math.abs(art[i + channel] - preview[i + channel]);
+        }
       }
-      return { colored, error: error / (art.length * 0.75) };
+      const channels = art.length * 0.75;
+      return { colored, posterError: posterError / channels, previewError: previewError / channels };
     }, [artwork, poster].map((buffer) => buffer.toString("base64")));
-    assert.ok(fidelity.colored > 4000);
-    assert.ok(fidelity.error < 3, `Artwork and poster plate mean pixel error: ${fidelity.error}`);
+    assert.ok(fidelity.colored > 1800, `Artwork has only ${fidelity.colored} non-background pixels`);
+    assert.ok(fidelity.posterError < 3, `Artwork and poster plate mean pixel error: ${fidelity.posterError}`);
+    assert.ok(fidelity.previewError < 3, `Artwork and preview mean pixel error: ${fidelity.previewError}`);
 
     const map = page.locator(".scatter-sheet");
     const picker = map.getByRole("group", { name: "Photograph view" });
@@ -180,7 +188,10 @@ test("sample replacement preserves photo sets on cancel or load failure and prof
     await sample(page, "Afterglow");
     await navigation(page, "Collection");
     const sheet = page.getByRole("list", { name: "Photographic contact sheet" });
-    const originalNames = await sheet.locator(".photo-name").allTextContents();
+    const photoNames = sheet.locator(".photo-name");
+    await photoNames.nth(5).waitFor({ state: "attached" });
+    const originalNames = await photoNames.allTextContents();
+    assert.equal(originalNames.length, 6);
     await page.getByText("Sample collections", { exact: true }).click();
     await page.getByRole("button", { name: "Blue Hour" }).click();
     const confirm = page.getByRole("group", { name: "Confirm sample replacement" });

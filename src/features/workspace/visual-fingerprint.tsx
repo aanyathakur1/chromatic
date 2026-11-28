@@ -54,7 +54,7 @@ export const VisualFingerprint = memo(function VisualFingerprint({ fingerprint, 
         </div>
         <details className="scatter-technical">
           <summary>How the artwork is made</summary>
-          <p>Palette coverage allocates 24,000 particles. The measured Lab colors position layered ribbons, saturation controls their twist, and contrast and brightness variation bend them. Palette spread and variation shape ribbon widths. A seed derived from the measurements gives the same arrangement for the same photographs.</p>
+          <p>Palette coverage allocates 24,000 particles. The measured Lab colors place clusters in three dimensions. The spread and orientation of nearby photograph colors shape each cluster, and tonal variation affects its dispersion. A fixed sampling sequence gives the same arrangement for the same measurements.</p>
         </details>
         {notice && <p role="alert">{notice}</p>}
       </figcaption>
