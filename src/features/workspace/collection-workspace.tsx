@@ -1,18 +1,26 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { SectionLabel, SiteFooter } from "@/components/editorial";
 import { formatBytes, MAX_PHOTOS } from "@/domain/collection";
 import { useCollection } from "./use-collection";
+import { useAnalysis } from "./use-analysis";
+import { AnalysisWorkspace } from "./analysis-workspace";
 
-const upcoming = [
-  { number: "02", name: "Analysis", description: "Color, light, contrast, and a collection palette." },
-  { number: "03", name: "Match", description: "Measure a candidate photograph against your collection." },
-  { number: "04", name: "Compose", description: "Arrange your photographs and anchor selected positions." },
-];
+const sections = ["Collection", "Analysis", "Match", "Compose"];
+const sectionNumber = (index: number) => String(index + 1).padStart(2, "0");
+const sectionId = (name: string) => name.toLowerCase();
+
+function subscribeToHash(change: () => void) {
+  window.addEventListener("hashchange", change);
+  return () => window.removeEventListener("hashchange", change);
+}
 
 export function CollectionWorkspace() {
-  const { photos, errors, progress, addFiles, removePhoto, clearCollection } = useCollection();
+  const { photos, errors, progress, addFiles, removePhoto, clearCollection, saveAnalysis, retryAnalysis } = useCollection();
+  const [analysisEnabled, setAnalysisEnabled] = useState(false);
+  const { profile, pending } = useAnalysis(photos, analysisEnabled, saveAnalysis);
+  const activeSection = useSyncExternalStore(subscribeToHash, () => window.location.hash || "#collection", () => "#collection");
   const fileInput = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const clearButton = useRef<HTMLButtonElement>(null);
@@ -31,12 +39,15 @@ export function CollectionWorkspace() {
       <div className="workspace-layout">
         <aside className="workspace-index" aria-label="Studio sections">
           <p className="mono index-heading">Workspace</p>
-          <a className="index-entry current" href="#collection" aria-current="location"><span>01 / Collection</span></a>
-          {upcoming.map(({ number, name }) => (
-            <a className="index-entry" href={`#${name.toLowerCase()}`} key={name}>
-              <span>{number} / {name}</span><small>Upcoming</small>
-            </a>
-          ))}
+          {sections.map((name, index) => {
+            const href = `#${sectionId(name)}`;
+            const current = activeSection === href;
+            return <a className={`index-entry${current ? " current" : ""}`} href={href} key={name}
+              aria-current={current ? "location" : undefined}>
+              <span className="index-name"><span>{sectionNumber(index)} /</span><span>{name}</span></span>
+              {index > 1 && <small>Upcoming</small>}
+            </a>;
+          })}
         </aside>
         <div className="workspace-content">
           <section id="collection" aria-labelledby="collection-title">
@@ -113,6 +124,13 @@ export function CollectionWorkspace() {
               </div>
             )}
             {photos.length > 0 && (
+              <div className="collection-action">
+                <a className="action action-primary" href="#analysis" onClick={() => setAnalysisEnabled(true)}>
+                  {analysisEnabled ? "View analysis" : "Analyze collection"}
+                </a>
+              </div>
+            )}
+            {photos.length > 0 && (
               <ul className="contact-sheet" aria-label="Photographic contact sheet">
                 {photos.map(({ id, file, url, width, height }, index) => (
                   <li key={id}>
@@ -131,11 +149,12 @@ export function CollectionWorkspace() {
               </ul>
             )}
           </section>
+          <AnalysisWorkspace photos={photos} profile={profile} enabled={analysisEnabled} pending={pending} start={() => setAnalysisEnabled(true)} retry={retryAnalysis} />
           <div className="upcoming-list">
-            {upcoming.map(({ number, name, description }) => (
-              <section id={name.toLowerCase()} className="upcoming-section" key={name} aria-labelledby={`title-${number}`}>
-                <span className="mono">{number} /</span>
-                <div><h2 id={`title-${number}`}>{name}</h2><p>{description}</p></div>
+            {sections.slice(2).map((name, index) => (
+              <section id={sectionId(name)} className="upcoming-section" key={name} aria-labelledby={`title-${sectionId(name)}`}>
+                <span className="mono">{sectionNumber(index + 2)} /</span>
+                <h2 id={`title-${sectionId(name)}`}>{name}</h2>
                 <span className="mono upcoming-status">Upcoming</span>
               </section>
             ))}
