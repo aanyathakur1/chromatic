@@ -60,3 +60,35 @@ test("pale and near-black monochromatic collections choose a contrasting neutral
     assert.equal(result.groups[0].hex, result.profile.palette[0].hex);
   }
 });
+
+test("moving tonal and chromatic centers with equal coverage changes uncolored spatial density", () => {
+  const tonal = analyze([35, 35, 35], [218, 218, 218]);
+  const chromatic = analyze([187, 54, 120], [23, 156, 121]);
+  function occupation(fingerprint) {
+    const counts = new Map();
+    for (const { particles } of fingerprint.groups) {
+      for (let i = 0; i < particles.length; i += 3) {
+        const cell = Math.floor(particles[i] / 20) + 60 * Math.floor(particles[i + 1] / 20);
+        counts.set(cell, (counts.get(cell) ?? 0) + 1);
+      }
+    }
+    return new Set([...counts].filter(([, count]) => count >= 5).map(([cell]) => cell));
+  }
+  const withoutColor = [tonal, chromatic].map((photo) => occupation(generateFingerprint([photo])));
+  const [a, b] = withoutColor;
+  const overlap = [...a].filter((cell) => b.has(cell)).length;
+  assert.ok(overlap / (a.size + b.size - overlap) < 0.55);
+});
+
+test("coverage moves particle mass without assigning a new display color", () => {
+  const warm = [191, 65, 29];
+  const cool = [30, 102, 200];
+  const result = [analyze(warm, warm, warm, cool), analyze(warm, cool, cool, cool)]
+    .map((photo) => generateFingerprint([photo]));
+  for (const { profile, groups } of result) {
+    assert.deepEqual(groups.map(({ hex }) => hex), profile.palette.map(({ hex }) => hex));
+    assert.deepEqual(groups.map(({ particles }) => particles.length / 3), [18000, 6000]);
+  }
+  assert.equal(result[0].groups[0].hex, result[1].groups[1].hex);
+  assert.equal(result[1].groups[0].hex, result[0].groups[1].hex);
+});

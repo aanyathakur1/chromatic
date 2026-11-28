@@ -1,6 +1,6 @@
 # Chromatic
 
-**Status** — Phase 5B.1 refines the Visual Fingerprint, Color Map, and Light & tone readings. Phase 5B introduced the fingerprint and curated sample collections.
+**Status** — Phase 5B.2 gives the Visual Fingerprint a data-driven three-dimensional particle structure. Phase 5B introduced the fingerprint and curated sample collections, and Phase 5B.1 refined Analysis.
 
 **Deadline** — Wednesday, December 2, 2026, at 11:59 PM Eastern time.
 
@@ -208,13 +208,21 @@ The 35 Node tests, lint, standalone TypeScript check, and production static expo
 
 The fingerprint is a procedural artwork based on measured CIELAB values and photo metrics. Its placement, shape, and texture are artistic mappings with no calibration as measures of taste. The Color Map remains the direct a*/b* projection of the per-photo centroids with exact source photo membership. In the collection view, dot area is proportional to its within-photo coverage divided by the analyzed photo count. In the single-photo view, dot area is proportional to within-photo coverage. The inspector reports both weights and identifies the source via its numbered thumbnail and secondary filename. Collection weights always divide by all successful references, including while one photograph is selected. A single tab stop enters the dot group, where arrow keys move through centroids. The independent native color list also includes coincident dots. The figure uses per-photo centroids exclusively.
 
-Each successful photo contributes a canonical record of its four metrics and its ordered palette’s full-precision Lab triples and weights. Sort these records lexically by their serialized values before aggregating the fingerprint profile with the existing equal-photo clustering. The sorted records feed a 32-bit FNV-1a seed for the existing seeded random generator. Names, photo IDs, metadata, order of import, and collection name never enter that seed. Analysis displays the same canonical collection profile used on the poster. Swatches receive 24,000 particles through largest-remainder rounding of coverage quotas, with ties resolved in palette order. Each particle uses its swatch’s sRGB display color.
+Each successful photo contributes a canonical record of its four metrics and its ordered palette’s full-precision Lab triples and weights. Sort these records lexically by their serialized values before aggregating the fingerprint profile with the existing equal-photo clustering. The particle model uses a fixed seeded sampling sequence over those canonical measurements. Names, photo IDs, metadata, order of import, and collection name are excluded from generation. Analysis displays the same canonical collection profile used on the poster. Swatches receive 24,000 particles through largest-remainder rounding of coverage quotas, with ties resolved in palette order. Each particle uses its swatch’s sRGB display color.
 
-### Phase 5B.1 artwork model
+### Phase 5B.2 artwork model
+
+The 1,200 × 520 plate projects a 3D field around the measured Lab centers. Assign per-photo swatches to their nearest collection center by ΔE76. A regularized coverage-weighted second moment sets local dispersion and direction. Coverage selects the source centers that form lobes within each cluster. A bounded camera projection gives depth and allows nearby volumes to overlap. A solid palette has a small dispersion floor and stays compact. The preview, artwork and poster share the same generated field and automatic neutral substrate.
+
+See the [Phase 5B.2 geometry study](docs/phase-5b-geometry/README.md) for the reproducible mapping, experimental and final comparison renders, sample measurements, and verification. These are artistic mappings of color data.
+
+### Phase 5B.1 artwork model (historical)
 
 The rendered field is a projection of layered ribbons in the 1,200 × 520 logical plate. Compute the coverage-weighted Lab centroid and RMS ΔE76 spread of collection swatches. Normalize the spread by 50 Lab units and cap it at 1. Swatch offsets from the centroid are linear in relative a*, b*, and lightness. Each ribbon’s reach is `360 + 150√coverage`. Ribbon width adds terms for normalized palette spread, contrast deviation, and the capped coverage-weighted RMS ΔE76 residual of per-photo centroids assigned to their nearest swatch. The residual approximates dispersion from the available centers. It omits within-cluster pixel variance.
 
 A signed longitudinal coordinate comes from the sum of one uniform and 0.2 times another, divided by 0.6 and offset by −1. The transverse coordinate is sampled uniformly, quantized onto fibers for 80% of particles, then given narrow jitter. Cross-sections taper by `(1 − t²)^0.65`. Sine and cosine project these sections as continuous folds. Saturation sets twist, mean warmth and the seeded phase set the sweep, warmth deviation influences bend frequency, and mean contrast plus brightness deviation set bend height. The same Lab data thus control color, relative arrangement, and overall geometry. Particle size varies with the fold angle and seeded noise, and opacity rises with size. A uniform inset fit bounds exceptional extrema. The substrate uses neutral charcoal for mixed tonal palettes with at least 18% of coverage at L* ≥ 54 and 18% at L* ≤ 26. Otherwise, it chooses light paper or near-black by maximizing the coverage-weighted absolute lightness difference from nominal L* 94 and 9.
+
+### Analysis readings, exports, and samples
 
 Light & tone reads the same unmodified collection means and population deviations. Lower and upper mean cutoffs for brightness, saturation, and contrast are 35/65%, 25/55%, and 25/60%. Values strictly outside those bands receive directional descriptions. Warmth magnitude through 5 b* is near neutral, above 5 through 15 b* is slight, and above 15 b* is directional. Across multiple photos, variation through 8 percentage points (5 b* for warmth) is fairly consistent and variation from 15 points (12 b*) is wide. Intermediate values indicate some variation. The thresholds are editorial heuristics. Warmth is the blue–yellow tendency measured in Lab.
 
