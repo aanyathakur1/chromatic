@@ -10,6 +10,7 @@ export type Photo = {
   id: string;
   file: File;
   url: string;
+  preview: Blob;
   width: number;
   height: number;
   pixels: Uint8ClampedArray<ArrayBuffer>;
@@ -61,7 +62,7 @@ export function useCollection(limit = MAX_PHOTOS, limitLabel = "Collection") {
               skipped = files.length - index;
               break;
             }
-            const photo = { id: crypto.randomUUID(), file, width, height, pixels, url: URL.createObjectURL(preview) };
+            const photo = { id: crypto.randomUUID(), file, width, height, pixels, preview, url: URL.createObjectURL(preview) };
             updatePhotos([...photosRef.current, photo]);
           } catch (error) {
             issues.push(`${file.name} — ${error instanceof Error ? error.message : "Import failed."}`);
@@ -120,5 +121,5 @@ export function useCollection(limit = MAX_PHOTOS, limitLabel = "Collection") {
       (id === undefined || id === photo.id) && photo.result && "error" in photo.result ? { ...photo, result: undefined } : photo));
   }
 
-  return { photos, errors, progress, addFiles, removePhoto, receivePhoto, transferPhoto, clearCollection, saveAnalysis, retryAnalysis };
+  return { restorePhotos: updatePhotos, photos, errors, progress, addFiles, removePhoto, receivePhoto, transferPhoto, clearCollection, saveAnalysis, retryAnalysis };
 }
