@@ -1,10 +1,14 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { SectionLabel, SiteFooter } from "@/components/editorial";
 import { formatBytes, MAX_PHOTOS } from "@/domain/collection";
 import { useCollection } from "./use-collection";
 import { useAnalysis } from "./use-analysis";
+import { collectionProfile } from "@/domain/analysis";
+import { DEFAULT_WEIGHTS } from "@/domain/matching";
+import type { AnalysisResponse } from "@/workers/protocol";
+import { MatchWorkspace } from "./match-workspace";
 import { AnalysisWorkspace } from "./analysis-workspace";
 
 const sections = ["Collection", "Analysis", "Match", "Compose"];
@@ -17,10 +21,28 @@ function subscribeToHash(change: () => void) {
 }
 
 export function CollectionWorkspace() {
-  const { photos, errors, progress, addFiles, removePhoto, clearCollection, saveAnalysis, retryAnalysis } = useCollection();
+  const reference = useCollection();
+  const { photos, errors, progress, addFiles, removePhoto, clearCollection, retryAnalysis } = reference;
+  const candidates = useCollection(MAX_PHOTOS, "Candidate");
+  const [weights, setWeights] = useState({ ...DEFAULT_WEIGHTS });
+  const [matchNotice, setMatchNotice] = useState("");
   const [analysisEnabled, setAnalysisEnabled] = useState(false);
-  const { profile, pending } = useAnalysis(photos, analysisEnabled, saveAnalysis);
-  const activeSection = useSyncExternalStore(subscribeToHash, () => window.location.hash || "#collection", () => "#collection");
+  const activeSection = useSyncExternalStore(subscribeToHash, () => {
+    const hash = window.location.hash;
+    return sections.some((name) => hash === `#${sectionId(name)}`) ? hash : "#collection";
+  }, () => "#collection");
+  const enabled = analysisEnabled || activeSection === "#match";
+  const pending = enabled ? photos.find(({ result }) => !result) : undefined;
+  const candidatePending = candidates.photos.find(({ result }) => !result);
+  const { saveAnalysis: saveReference } = reference;
+  const { saveAnalysis: saveCandidate } = candidates;
+  const save = useCallback((result: AnalysisResponse) => {
+    saveReference(result);
+    saveCandidate(result);
+  }, [saveReference, saveCandidate]);
+  useAnalysis(pending ?? candidatePending, save);
+  const profile = useMemo(() => collectionProfile(photos.flatMap(({ result }) =>
+    result && "analysis" in result ? [result.analysis] : [])), [photos]);
   const fileInput = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const clearButton = useRef<HTMLButtonElement>(null);
@@ -37,20 +59,21 @@ export function CollectionWorkspace() {
         <p>Photographs stay in this browser session. Reloading clears the collection.</p>
       </div>
       <div className="workspace-layout">
-        <aside className="workspace-index" aria-label="Studio sections">
+        <nav className="workspace-index" aria-label="Studio sections">
           <p className="mono index-heading">Workspace</p>
           {sections.map((name, index) => {
             const href = `#${sectionId(name)}`;
             const current = activeSection === href;
             return <a className={`index-entry${current ? " current" : ""}`} href={href} key={name}
+              onClick={() => { if (href === "#match" || activeSection === "#match") setAnalysisEnabled(true); }}
               aria-current={current ? "location" : undefined}>
               <span className="index-name"><span>{sectionNumber(index)} /</span><span>{name}</span></span>
-              {index > 1 && <small>Upcoming</small>}
+              {index === 3 && <small>Upcoming</small>}
             </a>;
           })}
-        </aside>
+        </nav>
         <div className="workspace-content">
-          <section id="collection" aria-labelledby="collection-title">
+          <section id="collection" hidden={activeSection !== "#collection"} aria-labelledby="collection-title">
             <div className="collection-heading">
               <div><SectionLabel>01 / Collection</SectionLabel><h2 id="collection-title">Contact sheet</h2></div>
               <button ref={clearButton} className="action action-secondary" type="button" disabled={!photos.length && !progress}
@@ -58,7 +81,7 @@ export function CollectionWorkspace() {
             </div>
             {confirmClear && (
               <div className="clear-confirm" role="group" aria-label="Confirm clearing the collection">
-                <p>Clear all photos from this session?</p>
+                <p>Clear all reference photographs?</p>
                 <button className="action action-primary" type="button" onClick={() => {
                   clearCollection();
                   setConfirmClear(false);
@@ -149,16 +172,31 @@ export function CollectionWorkspace() {
               </ul>
             )}
           </section>
-          <AnalysisWorkspace photos={photos} profile={profile} enabled={analysisEnabled} pending={pending} start={() => setAnalysisEnabled(true)} retry={retryAnalysis} />
-          <div className="upcoming-list">
-            {sections.slice(2).map((name, index) => (
-              <section id={sectionId(name)} className="upcoming-section" key={name} aria-labelledby={`title-${sectionId(name)}`}>
-                <span className="mono">{sectionNumber(index + 2)} /</span>
-                <h2 id={`title-${sectionId(name)}`}>{name}</h2>
-                <span className="mono upcoming-status">Upcoming</span>
-              </section>
-            ))}
+          <div hidden={activeSection !== "#analysis"}>
+            <AnalysisWorkspace photos={photos} profile={profile} enabled={enabled} pending={Boolean(pending)}
+              start={() => setAnalysisEnabled(true)} retry={retryAnalysis} />
           </div>
+          <div hidden={activeSection !== "#match"}>
+            <MatchWorkspace candidates={candidates} profile={profile} referenceCount={photos.length}
+              referencePending={Boolean(pending || progress)} retryReference={() => {
+                setAnalysisEnabled(true);
+                retryAnalysis();
+              }} weights={weights} setWeights={setWeights} notice={matchNotice}
+              promote={(photo) => {
+                if (!candidates.transferPhoto(photo.id, reference.receivePhoto)) {
+                  setMatchNotice("The reference collection is full.");
+                  return;
+                }
+                setAnalysisEnabled(true);
+                setMatchNotice(`${photo.file.name} added to the reference collection.`);
+              }} />
+          </div>
+          <section id="compose" hidden={activeSection !== "#compose"} aria-labelledby="compose-title">
+            <div className="collection-heading">
+              <div><SectionLabel>04 / Compose</SectionLabel><h2 id="compose-title">Compose</h2></div>
+            </div>
+            <p className="analysis-status">Grid composition is upcoming.</p>
+          </section>
         </div>
       </div>
       <SiteFooter><span>Chromatic Studio</span><span>Local browser session</span></SiteFooter>

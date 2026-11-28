@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useRef } from "react";
-import { collectionProfile } from "@/domain/analysis";
+import { useEffect, useRef } from "react";
 import type { AnalysisRequest, AnalysisResponse } from "@/workers/protocol";
 import type { Photo } from "./use-collection";
 
-export function useAnalysis(photos: Photo[], enabled: boolean, save: (result: AnalysisResponse) => void) {
+export function useAnalysis(pending: Photo | undefined, save: (result: AnalysisResponse) => void) {
   const workerRef = useRef<Worker | null>(null);
-  const pending = enabled ? photos.find(({ result }) => !result) : undefined;
 
   useEffect(() => () => {
     workerRef.current?.terminate();
@@ -57,9 +55,4 @@ export function useAnalysis(photos: Photo[], enabled: boolean, save: (result: An
       }
     };
   }, [pending, save]);
-
-  const profile = useMemo(() => collectionProfile(photos.flatMap(({ result }) =>
-    result && "analysis" in result ? [result.analysis] : [])), [photos]);
-
-  return { profile, pending: Boolean(pending) };
 }

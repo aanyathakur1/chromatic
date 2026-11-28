@@ -1,35 +1,13 @@
 import { SectionLabel } from "@/components/editorial";
 import { METRICS, type CollectionProfile, type Metric, type PhotoAnalysis } from "@/domain/analysis";
-import type { Swatch } from "@/domain/palette";
+import { Palette, share } from "./palette-strip";
 import type { Photo } from "./use-collection";
 
 const labels: Record<Metric, string> = {
   brightness: "Brightness", saturation: "Saturation", contrast: "Tonal contrast", warmth: "Cool–warm",
 };
 
-const share = (fraction: number) => fraction > 0 && fraction < 0.0005 ? "<0.1%" : `${(fraction * 100).toFixed(1)}%`;
 const signed = (value: number) => value.toFixed(1).replace(/^-0\.0$/, "0.0").replace(/^-/, "−");
-
-function Palette({ colors, large = false }: { colors: Swatch[]; large?: boolean }) {
-  return (
-    <figure>
-      <div className={`palette-strip${large ? " palette-large" : ""}`} aria-hidden="true">
-        {colors.map(({ hex, proportion }, i) => (
-          <span key={i} style={{ flexBasis: `${proportion * 100}%`, backgroundColor: hex }} />
-        ))}
-      </div>
-      {large ? <figcaption>
-        <ul className="palette-key mono" aria-label="Collection colors and coverage">
-          {colors.map(({ hex, proportion }, i) => <li key={i}>
-            <i style={{ backgroundColor: hex }} aria-hidden="true" /><span>{hex}</span><span>{share(proportion)}</span>
-          </li>)}
-        </ul>
-      </figcaption> : <figcaption className="sr-only">
-        {colors.map(({ hex, proportion }) => `${hex} ${share(proportion)}`).join(", ")}
-      </figcaption>}
-    </figure>
-  );
-}
 
 function MetricDistributions({ profile, analyses }: { profile: CollectionProfile; analyses: PhotoAnalysis[] }) {
   return (
@@ -90,6 +68,15 @@ function ColorScatter({ analyses }: { analyses: PhotoAnalysis[] }) {
   );
 }
 
+function collectionInsight({ mean, deviation, count }: CollectionProfile) {
+  const tone = mean.brightness < 0.35 ? "leans dark" : mean.brightness > 0.65 ? "leans bright" : "sits in the midtones";
+  const saturation = mean.saturation < 0.25 ? "muted" : mean.saturation > 0.55 ? "vivid" : "moderately saturated";
+  const warmth = mean.warmth < -5 ? "blue" : mean.warmth > 5 ? "yellow" : "neutral on the blue–yellow axis";
+  const colorBias = Math.abs(mean.warmth) > 5 ? `leans toward ${warmth}` : `is ${warmth}`;
+  const spread = deviation.brightness >= 0.15 ? "Brightness varies across the photographs." : "Brightness is fairly consistent across the photographs.";
+  return `The average tone ${tone}. Color is ${saturation} and ${colorBias}.${count > 1 ? ` ${spread}` : ""}`;
+}
+
 function Methodology() {
   return (
     <section className="analysis-methods" aria-labelledby="methodology-title">
@@ -142,6 +129,7 @@ export function AnalysisWorkspace({ photos, profile, enabled, pending, start, re
           <h3 id="palette-title">Collection palette</h3>
           <Palette colors={profile.palette} large />
         </section>
+        <p className="collection-insight">{collectionInsight(profile)}</p>
         <div className="analysis-figures">
           <MetricDistributions profile={profile} analyses={analyses} />
           <ColorScatter analyses={analyses} />
