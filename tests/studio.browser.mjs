@@ -74,6 +74,7 @@ test("Studio preserves local photo and match state across views and updates rank
     await open(/Collection/);
     await heading("Contact sheet").waitFor();
     await upload("Add photographs", reference);
+    assert.equal(await page.getByRole("button", { name: "Large", exact: true }).getAttribute("aria-pressed"), "true");
     await page.getByRole("link", { name: /^(Analyze collection|View analysis)$/ }).click();
     await page.getByText("1 of 1 photographs analyzed.").waitFor();
     await page.getByText(/The average tone/).waitFor();
@@ -358,5 +359,211 @@ test("Studio remains usable when IndexedDB is unavailable or full", async () => 
     await full.getByRole("img", { name: "local.png" }).waitFor();
   } finally {
     await browser.close();
+  }
+});
+
+test("Compose migrates a version 1 workspace, edits layouts, runs the worker, and restores accepted state", async (t) => {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { analyzePixels } = await import("../src/domain/analysis.ts");
+  const profile = await mkdtemp(join(tmpdir(), "chromatic-compose-"));
+  const launch = () => chromium.launchPersistentContext(profile, {
+    executablePath: process.env.CHROMIUM_PATH ?? "/usr/bin/chromium",
+    args: ["--no-sandbox"],
+    viewport: { width: 1440, height: 900 },
+  });
+  let context;
+  try {
+    context = await launch();
+    let page = context.pages()[0];
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const colors = [[15, 18, 24], [255, 223, 67], [15, 18, 24], [255, 223, 67], [15, 18, 24], [255, 223, 67]];
+    const analyses = colors.map((rgb) => analyzePixels(Uint8ClampedArray.of(...rgb, 255)));
+    await page.goto(base);
+    await page.evaluate(async ({ colors, analyses }) => {
+      const records = await Promise.all(colors.map(async (rgb, index) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 90;
+        canvas.height = 60;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = `rgb(${rgb.join(" ")})`;
+        ctx.fillRect(0, 0, 90, 60);
+        const preview = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+        const id = String(index + 1);
+        return { id, preview, file: new File([preview], `Frame ${id}.png`, { type: "image/png" }),
+          width: 90, height: 60, pixels: ctx.getImageData(0, 0, 90, 60).data,
+          analysisVersion: 1, result: { id, analysis: analyses[index] } };
+      }));
+      await new Promise((resolve, reject) => {
+        const request = indexedDB.open("chromatic-studio", 1);
+        request.onerror = () => reject(request.error);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          const { transaction } = request;
+          const photos = db.createObjectStore("photos", { keyPath: "id" });
+          for (const record of records) photos.put(record);
+          photos.put({ ...records[0], id: "candidate", result: { ...records[0].result, id: "candidate" } });
+          db.createObjectStore("workspace").put({
+            revision: 4, references: records.map(({ id }) => id), candidates: ["candidate"],
+            preferences: {
+              section: "#collection", analysisEnabled: true, largePhotos: false, detailedMatch: true,
+              weightsOpen: true, weights: { color: 20, distribution: 20, brightness: 30, saturation: 10, contrast: 10, warmth: 10 },
+            },
+          }, "current");
+          transaction.onabort = () => reject(transaction.error);
+        };
+        request.onsuccess = () => { request.result.close(); resolve(); };
+      });
+    }, { colors, analyses });
+
+    await page.addInitScript(() => {
+      window.analysisJobs = 0;
+      window.pauseComposition = false;
+      const send = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (message, transfer) {
+        if (message?.pixels) window.analysisJobs++;
+        if (message?.analyses && window.pauseComposition) return;
+        return send.call(this, message, transfer);
+      };
+    });
+    const open = (name) => page.getByRole("navigation", { name: "Studio sections" }).getByRole("link", { name, exact: true }).click();
+    const button = (name) => page.getByRole("button", { name, exact: typeof name === "string" });
+    const names = () => page.locator(".compose-sheet img").evaluateAll((images) => images.map((img) => img.alt));
+    const saved = () => page.waitForFunction(() => document.querySelector(".workspace-status")?.textContent === "");
+    const gridTracks = (selector) => page.locator(selector).evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length);
+
+    await page.goto(base + "/studio/");
+    await button("Compact").waitFor();
+    assert.equal(await button("Compact").getAttribute("aria-pressed"), "true");
+    assert.equal(await gridTracks(".collection-sheet"), 6);
+    await button("Large").click();
+    assert.equal(await gridTracks(".collection-sheet"), 3);
+    assert.match(await page.locator(".collection-sheet .photo-dimensions").first().textContent(), /^01 \/ 90 × 60$/);
+    await open("Match");
+    await page.locator(".match-score strong").waitFor();
+    assert.equal(await page.getByRole("slider").first().inputValue(), "20");
+    await open("Compose");
+    await page.getByRole("heading", { name: "Compose", exact: true }).waitFor();
+    const collectionOrder = await names();
+    await button(/Move position 2,/).press("Space");
+    await button(/Swap with position 3,/).press("Space");
+    assert.deepEqual((await names()).slice(0, 3), [collectionOrder[0], collectionOrder[2], collectionOrder[1]]);
+    await page.locator(".compose-sheet .photo-frame").nth(1).dragTo(page.locator(".compose-sheet .photo-frame").nth(2));
+    assert.deepEqual(await names(), collectionOrder);
+
+    // Group the two visual profiles into rows to give Balanced room to improve.
+    await button(/Move position 2,/).press("Space");
+    await button(/Swap with position 5,/).press("Space");
+    const initial = await names();
+    await button(/Lock position 1,/).click();
+    assert.ok(await button(/Move position 1,/).isDisabled());
+    await button(/Lock position 6,/).click();
+    await page.getByRole("radio", { name: /^Balanced/ }).check();
+    const optimize = () => button("Optimize arrangement").click();
+    await page.evaluate(() => { window.pauseComposition = true; });
+    await optimize();
+    await button("Cancel optimization").click();
+    await page.getByText("Optimization canceled.").waitFor();
+    assert.deepEqual(await names(), initial);
+    await page.evaluate(() => { window.pauseComposition = false; });
+    await optimize();
+    await button("Accept arrangement").waitFor();
+    await button("Reject").click();
+    assert.deepEqual(await names(), initial);
+    await optimize();
+    await button("After").waitFor();
+    const after = await names();
+    assert.notDeepEqual(after, initial);
+    assert.equal(after[0], initial[0]);
+    assert.equal(after[5], initial[5]);
+    assert.deepEqual([...after].sort(), [...initial].sort());
+    await button("Before").click();
+    assert.deepEqual(await names(), initial);
+    await button("After").click();
+    assert.deepEqual(await names(), after);
+    const [beforeScore, afterScore] = (await page.locator(".compose-score-line strong").allTextContents()).map(Number);
+    assert.ok(afterScore > beforeScore);
+    await button("Accept arrangement").click();
+    assert.deepEqual(await names(), after);
+    await button("Undo").click();
+    assert.deepEqual(await names(), initial);
+    await optimize();
+    await button("Accept arrangement").click();
+    await button("Reset layout").click();
+    assert.deepEqual(await names(), collectionOrder);
+    assert.equal(await button(/Unlock position/).count(), 0);
+    await button("Undo").click();
+    assert.deepEqual(await names(), after);
+    assert.equal(await button(/Unlock position/).count(), 2);
+
+    await saved();
+    await page.reload();
+    await button(/Unlock position 1,/).waitFor();
+    assert.deepEqual(await names(), after);
+    assert.ok(await page.getByRole("radio", { name: /^Balanced/ }).isChecked());
+    assert.equal(await page.evaluate(() => window.analysisJobs), 0);
+    const version = await page.evaluate(() => new Promise((resolve, reject) => {
+      const request = indexedDB.open("chromatic-studio");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => { resolve(request.result.version); request.result.close(); };
+    }));
+    assert.equal(version, 2);
+    await context.close();
+    context = await launch();
+    page = context.pages()[0];
+    await page.goto(base + "/studio/");
+    await button(/Unlock position 1,/).waitFor();
+    assert.deepEqual(await names(), after);
+    assert.ok(await page.getByRole("radio", { name: /^Balanced/ }).isChecked());
+
+    await open("Collection");
+    await button("Remove Frame 2.png").click();
+    await open("Compose");
+    await page.getByText(/Collection changes released locks/).waitFor();
+    assert.equal((await names()).length, 5);
+    assert.equal((await names())[0], after[0]);
+    assert.equal(await button(/Unlock position 6,/).count(), 0);
+
+    await open("Collection");
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 100;
+      canvas.height = 80;
+      const ctx = canvas.getContext("2d");
+      for (const [i, color] of ["#5f7d9f", "#d29b6c", "#70934a", "#424764", "#e5cd90"].entries()) {
+        ctx.fillStyle = color;
+        ctx.fillRect(i * 20, 0, 20, 80);
+      }
+      return canvas.toDataURL().split(",")[1];
+    });
+    const chooser = page.waitForEvent("filechooser");
+    await button("Add photographs").click();
+    await (await chooser).setFiles(Array.from({ length: 19 }, (_, i) => ({
+      name: `New ${i + 1}.png`, mimeType: "image/png", buffer: Buffer.from(png, "base64"),
+    })));
+    await page.getByText(/24 \/ 24 photographs/).waitFor();
+    await open("Compose");
+    await page.locator(".compose-sheet img").nth(23).waitFor();
+    assert.equal((await names()).at(-1), "New 19.png");
+    await optimize();
+    await button("Accept arrangement").waitFor();
+    const stats = await page.getByText(/5,000 swaps tried/).textContent();
+    t.diagnostic(`24 photographs in Chromium · ${stats}`);
+    for (const [width, height] of [[1440, 900], [1280, 800], [768, 900], [390, 844], [320, 700]]) {
+      await page.setViewportSize({ width, height });
+      assert.equal(await gridTracks(".compose-sheet"), 3);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Compose overflow at ${width}px`);
+      assert.equal(await gridTracks(".compose-layout"), width > 850 ? 2 : 1);
+    }
+    await button("Controls").click();
+    assert.ok(await page.locator(".compose-panel").evaluate((panel) => panel === document.activeElement));
+    await button("Review grid").click();
+    assert.ok(await button("Before").evaluate((before) => before === document.activeElement));
+    assert.deepEqual(errors, []);
+  } finally {
+    await context?.close();
+    await rm(profile, { recursive: true, force: true });
   }
 });
