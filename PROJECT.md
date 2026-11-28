@@ -1,12 +1,12 @@
 # Chromatic
 
-**Status** — Phase 3.5 refines Studio density and adds browser-local workspace persistence. Phase 2 is deployed on Vercel.
+**Status** — Phase 4 adds persistent Compose layouts, a simulated annealing worker, and the restored editorial Contact Sheet.
 
 **Deadline** — Wednesday, December 2, 2026, at 11:59 PM Eastern time.
 
 Chromatic turns visual preferences into measurable controls. A user builds a reference collection, sees its palette and tonal profile, evaluates a candidate photo, and arranges the reference photos in a three-column grid with optional position locks. The product should make clear what changed when the user adjusts a weight or optimizes the grid.
 
-Before Phase 1, the checkout had a README, a Node-oriented `.gitignore` with Next.js exclusions, and one commit (`52851bf`). Phase 1 adds the package manifest, static Next.js shell, local collection workspace, tests, and design system. The sampling, metrics, and palette sections below describe the implemented analysis. Phase 3 adds candidate matching, with separate session limits of 24 references and 24 candidates. Grid optimization is planned for Phase 4.
+Before Phase 1, the checkout had a README, a Node-oriented `.gitignore` with Next.js exclusions, and one commit (`52851bf`). Phase 1 adds the package manifest, static Next.js shell, local collection workspace, tests, and design system. The sampling, metrics, and palette sections below describe the implemented analysis. Phase 3 adds candidate matching, with separate session limits of 24 references and 24 candidates. Phase 4 adds Compose using the same reference photos and cached analyses.
 
 ## Stack and architecture
 
@@ -15,10 +15,10 @@ Before Phase 1, the checkout had a README, a Node-oriented `.gitignore` with Nex
 | Next.js App Router | Keep the proposed stack. Use a static landing page and a separate client workspace route. Target static export so the app can be served from Vercel or any static host. Verify the production export early, especially worker loading and asset paths. |
 | TypeScript | Use strict types for metrics, photo IDs, grid slots, and worker messages. Keep algorithm modules callable from Node-based tests with typed array fixtures. |
 | Tailwind CSS | Use for layout and responsive styling. Define typography, surfaces, spacing, and focus colors in CSS variables. Keep palette swatches data-driven. |
-| Canvas 2D and Web Workers | Decode and downsample locally using browser APIs. Transfer the small pixel buffer to a dedicated worker for feature extraction and optimization. Use ordinary Canvas 2D for readback so worker-side canvas support is optional. |
+| Canvas 2D and Web Workers | Decode and downsample locally using browser APIs. Transfer the small pixel buffer to the analysis worker for feature extraction. Send cached features to a separate composition worker for optimization. Use ordinary Canvas 2D for readback so worker-side canvas support is optional. |
 | Vercel | Suitable for eventual static hosting. A local production demo is sufficient for the MVP deadline. Keep user photos outside the hosting and image optimization pipeline. |
 
-Use Next.js, React, TypeScript, Tailwind, and browser APIs. Reuse scaffold tooling for verification where practical. Do not add a numerical library, external AI API, database, authentication, analytics, or photo persistence. User files, previews, derived metrics, and settings live in browser memory and persist in origin-scoped IndexedDB. The browser may fetch application assets. Photo bytes, metadata, previews, and computed features must never be sent to a server.
+Use Next.js, React, TypeScript, Tailwind, and browser APIs. Reuse scaffold tooling for verification where practical. Do not add a numerical library, external AI API, server database, authentication, or analytics. User files, previews, derived metrics, and settings live in browser memory and persist in origin-scoped IndexedDB. The browser may fetch application assets. Photo bytes, metadata, previews, and computed features must never be sent to a server.
 
 ```text
 src/
@@ -32,9 +32,12 @@ src/
     analysis.ts                Pixel statistics and equal-photo collection profile
     palette.ts                 Seeded weighted clustering
     matching.ts                Palette distances, tolerance, score and ranking
+    composition.ts             Grid objective and simulated annealing
+    composition-layout.ts      Slot locks, membership reconciliation, undo and reset
   workers/
     analysis.worker.ts         Per-photo analysis of transferred RGBA buffers
     protocol.ts                Typed requests and results keyed by photo ID
+    composition.worker.ts      Cancellable optimization from cached Visual DNA
 tests/                         Algorithm fixtures and invariants
 ```
 
@@ -46,7 +49,7 @@ Use a photo-first workspace with a dominant three-column contact sheet and a com
 
 ## Local workspace storage
 
-The Studio opens the `chromatic-studio` IndexedDB database during client initialization. Schema version 1 has a photo store keyed by stable photo ID and a single workspace manifest that holds ordered reference and candidate IDs and preferences. Each photo record includes the original file and its metadata, dimensions, a generated preview blob, the downsampled RGBA sample, and a versioned analysis result. Studio reconstructs preview object URLs from the stored blobs and releases those URLs on removal, clearing, or unmount.
+The Studio opens the `chromatic-studio` IndexedDB database during client initialization. The database has a photo store keyed by stable photo ID and a single workspace manifest that holds ordered reference and candidate IDs and preferences. Schema version 2 extends the manifest preferences with a separate Compose order, slot locks, mode, and the Compact view toggle. The additive version upgrade leaves version 1 records in place. Restore defaults absent Compose fields to reference order, unlocked positions, and Cohesive. A legacy saved Large or Compact preference is preserved. A workspace with no saved size starts in the three-column view. Each photo record includes the original file and its metadata, dimensions, a generated preview blob, the downsampled RGBA sample, and a versioned analysis result. Studio reconstructs preview object URLs from the stored blobs and releases those URLs on removal, clearing, or unmount.
 
 A read-write transaction updates changed records, removes deleted records, and commits the manifest together. Promotion edits the two ordered lists without duplicating the underlying photo record. Writes are serialized in each tab. The manifest revision prevents an older tab from overwriting changes saved by another tab. Reload that tab to resume saving with the latest data.
 
@@ -102,17 +105,31 @@ Default weights are 40% color similarity, 20% distribution, and 10% each for the
 
 ### 4. Three-column grid and position locks
 
-Use row-major indices `0..n−1` internally with three columns and one possibly incomplete final row. A lock maps a slot to a photo ID and is a hard constraint. Provide an accessible move/swap control and a lock toggle on occupied slots. Reject moves involving locked slots. Append new photos. On deletion, release the deleted photo's lock and any lock whose slot falls outside the new grid, notifying the user. Keep all other locked indices fixed and fill free slots in the remaining photos' relative order.
+Use row-major indices `0..n−1` in three columns, with one possibly incomplete final row and a maximum of 24 photos. Compose keeps its own order. Collection continues to show reference order. A lock pairs a slot with a photo ID and constrains both manual swaps and optimization. New photos append. On removal, keep surviving locks whose indices are still occupied, release the other locks, and fill free slots in the remaining photos’ relative order. Reset restores reference order and unlocks all slots. Undo restores prior edits, including accepted optimization and reset, until membership changes or Studio reloads.
 
-In Phase 4, define a symmetric pairwise distance using the matching components with fixed tolerances before precomputing weighted distances. Build edges between occupied horizontal and vertical neighbors. Skip row wraps, diagonals, and empty cells. Minimize the following average edge energy:
+#### Spatial objective
 
-```text
-E(order) = mean over occupied edges (D(photoᵢ, photoⱼ) − t)²
-```
+For each photo pair, reuse the six Match distances with fixed tolerances (zero reference variance). Color similarity uses 60 ΔE76 and projected palette transport uses 30 Lab units. Brightness, saturation, tonal contrast, and cool–warm use 0.35, 0.45, 0.35, and 60 respectively. Clamp each distance divided by its tolerance to [0, 1], then sum with weights 0.40, 0.20, 0.10, 0.10, 0.10, and 0.10 to get a symmetric distance D in [0, 1]. Precompute the pair distances once per objective.
 
-The cohesion-to-variety control sets the target adjacent distance `t` between 0 and 0.6, initially 0. This changes the preferred amount of local contrast. Show the same energy definition before and after optimization for fixed settings, with lower labeled as closer to the target.
+- **Transition loss** is mean `(D − t)² / max(t, 1 − t)²` over occupied horizontal and vertical neighbors. Row wraps and diagonals are excluded.
+- **Balance loss** measures how differently visual features are distributed across the rows and columns. Each photo contributes brightness, saturation, tonal contrast, and its coverage-weighted Lab a* and b* centroids. Map each centroid axis x to `clamp((x + 128) / 256, 0, 1)`. For each axis of the grid, sum `size(group) × (mean(group, feature) − mean(sheet, feature))²` across occupied groups and all five features. Divide by `5 × photo count` and multiply by 4, the inverse of the maximum variance of values in [0, 1]. Average the row and column losses. Group size weights give incomplete rows proportional influence.
+- **Clustering loss** is mean `max(0, 1 − D / 0.25)²` over occupied pairs at Manhattan distance one or two. This penalizes concentrations of very similar profiles over a wider neighborhood than the transition term.
 
-Initialize from the current valid order. Sample two distinct unlocked positions uniformly and propose a swap. Accept downhill and equal-energy moves. Accept uphill moves with probability `exp(−ΔE/T)`. Start with about 5,000 proposals and geometrically cool from 0.02 to 0.0002. Track and return the best arrangement seen, including the initial order. Use a seed for repeatability and retain the starting order on ties. With fewer than two movable photos, zero edges, or a zero-energy starting order, return immediately. Precomputation costs O(n²) pair distances and a full energy pass O(n) per proposal. At the MVP cap, start with full passes and only introduce local edge updates if profiling warrants them. Annealing searches for a good feasible arrangement and offers no global optimality guarantee at this budget.
+Means over empty sets are zero. Each loss is normalized to [0, 1]. Component scores are `100 × (1 − loss)`, and the overall score is the weighted mean of component scores. The sheet feature mean only anchors spatial group deviations. Every term depends on which photos occupy neighboring positions or share a row or column.
+
+| Mode | Neighbor target t | Transitions | Balance | Clustering |
+| --- | ---: | ---: | ---: | ---: |
+| Cohesive | 0.00 | 80% | 15% | 5% |
+| Balanced | 0.40 | 25% | 60% | 15% |
+| High contrast | 0.75 | 65% | 25% | 10% |
+
+Cohesive favors smooth transitions and can yield blocks of similar photos. Balanced emphasizes distributing features while tolerating larger jumps. High contrast favors strong neighboring differences up to its target, with a cost for overshooting. The targets and weights are heuristic. Palette and tonal statistics omit subject matter, photographic composition, and crop. Symmetric layouts can tie, and the distribution of available photos and locks limits feasible outcomes. Interpret scores within the same collection and mode.
+
+#### Simulated annealing
+
+Start from the current order and uniformly sample two distinct unlocked positions for each proposal using the shared seeded PRNG (default seed 42). For proposal index `k = 0..4999`, use `T(k) = 0.02 × (0.0002 / 0.02)^(k / 4999)`. Define `Δ = (proposed score − current score) / 100`. Accept if Δ is nonnegative, otherwise accept with probability `exp(Δ / T)`. Retain the best seen order, preserve the earliest order on ties, and include the starting order in the search record. With fewer than two movable slots or a score of 100, return immediately. The search guarantees no lower returned score and is heuristic about global optimality.
+
+The worker receives only cached analyses, lock indices, mode, and seed. It precomputes distances in O(n²) and evaluates each proposal in O(n) at the three-column cap. It returns the best order, both sets of scores, gain in points, elapsed worker milliseconds, and proposal count. The UI computes the current score from the same objective, terminates canceled or obsolete workers, and uses a before/after toggle to preview the result before committing it. A failed photo analysis leaves manual editing available, with a retry action to enable scoring. Unaccepted proposals and undo history are session state.
 
 ## Delivery plan
 
@@ -126,7 +143,7 @@ Initialize from the current valid order. Sample two distinct unlocked positions 
 
 MVP completion means local import and removal, four metrics and dominant colors, collection identity, candidate fit with a component breakdown, six feature weights and one grid preference, a three-column grid, explicit moves and locks, and annealing with a before/after objective. Use a small curated or synthetic fixture set for verification. If time slips, ship the local demo with the core workflow and defer deployment and optional polish.
 
-Stretch scope includes Vercel deployment, export, drag-and-drop reordering, presets, and crop-aware or composition-aware grid objectives.
+Stretch scope includes Vercel deployment, composition export, additional presets, and crop-aware or subject-aware grid objectives.
 
 ## Phase 2 verification
 
@@ -140,6 +157,13 @@ Stretch scope includes Vercel deployment, export, drag-and-drop reordering, pres
 - Lint, standalone TypeScript checking, and the webpack static export pass. The export serves both the landing and Studio routes and runs the bundled analysis worker.
 - Headless Chromium 156 passed the integration test against the export. It exercised separate multi-file upload, invalid-file handling, analysis failure and retry, an empty reference, ranking, weight adjustment and reset, navigation history, candidate promotion, reference removal and clearing, and Match layout at 320, 768, and 1440 CSS pixels. Adjusting weights, navigating, and promoting an analyzed candidate caused no new worker jobs. Observed requests were local asset reads or browser blob reads, with no request bodies.
 - Phase 3 browser verification covered Chromium. The normalization scales and compatibility bands have synthetic fixture coverage and remain heuristic for real collections.
+
+## Phase 4 verification
+
+- All 32 Node tests passed, including eight composition fixtures. The optimizer matched the exhaustive best score across all three modes on the six-photo fixture. The tests also cover fixed seeds, exact ID and lock preservation, incomplete rows, zero through two movable slots, spatial scores, non-regression, collection changes, undo, and reset.
+- Lint, standalone type checking, and production static export passed. The export contains static landing and Studio routes with bundled JavaScript workers.
+- All four Chromium 156 integration tests passed against the export. They cover drag and keyboard swaps, locks, cancel and reject, before and after, accept, undo and reset, 24-photo membership changes, version 1 migration, reload and full browser reopening, and layouts from 320 to 1440 CSS pixels. The migrated cached analyses generated no new analysis jobs.
+- On the AMD EPYC 9V74 cloud host, the 24-photo synthetic Chromium fixture completed 5,000 swaps in 48 ms of measured worker time, including objective setup. The timing excludes worker startup, image analysis, and rendering. Browser interaction was verified in Chromium. Other browsers and device performance remain unmeasured.
 
 ## Risks and decisions to review
 

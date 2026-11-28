@@ -1,15 +1,19 @@
+import type { CompositionMode } from "@/domain/composition";
+import type { CompositionLayout } from "@/domain/composition-layout";
 import type { ComponentValues } from "@/domain/matching";
 import type { Photo } from "@/features/workspace/use-collection";
 
 // Bump the database version for store/record migrations. Bump the cache version
 // whenever a saved analysis no longer matches the worker's result or algorithm.
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 const ANALYSIS_VERSION = 1;
 
 export type WorkspacePreferences = {
   weights: ComponentValues;
   analysisEnabled: boolean;
-  largePhotos: boolean;
+  largePhotos?: boolean; // Version 1 size preference
+  compactPhotos?: boolean;
+  composition?: CompositionLayout & { mode: CompositionMode };
   detailedMatch: boolean;
   weightsOpen: boolean;
   section: string;

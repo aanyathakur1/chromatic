@@ -9,6 +9,9 @@ import { collectionProfile } from "@/domain/analysis";
 import { DEFAULT_WEIGHTS } from "@/domain/matching";
 import type { AnalysisResponse } from "@/workers/protocol";
 import { MatchWorkspace } from "./match-workspace";
+import { ComposeWorkspace } from "./compose-workspace";
+import { EMPTY_COMPOSITION, reconcileLayout } from "@/domain/composition-layout";
+import { COMPOSITION_MODES, type CompositionMode } from "@/domain/composition";
 import { AnalysisWorkspace } from "./analysis-workspace";
 
 const sections = ["Collection", "Analysis", "Match", "Compose"];
@@ -32,7 +35,7 @@ export function CollectionWorkspace() {
     const hash = window.location.hash;
     return sections.some((name) => hash === `#${sectionId(name)}`) ? hash : "#collection";
   }, () => "#collection");
-  const enabled = analysisEnabled || activeSection === "#match";
+  const enabled = analysisEnabled || activeSection === "#match" || activeSection === "#compose";
   const pending = enabled ? photos.find(({ result }) => !result) : undefined;
   const candidatePending = candidates.photos.find(({ result }) => !result);
   const { saveAnalysis: saveReference } = reference;
@@ -49,7 +52,21 @@ export function CollectionWorkspace() {
   const clearButton = useRef<HTMLButtonElement>(null);
   const dragDepth = useRef(0);
   const [dragging, setDragging] = useState(false);
-  const [largePhotos, setLargePhotos] = useState(false);
+  const [compactPhotos, setCompactPhotos] = useState(false);
+  const [composition, setComposition] = useState(EMPTY_COMPOSITION);
+  const [mode, setMode] = useState<CompositionMode>("cohesive");
+  const [releaseNotice, setReleaseNotice] = useState("");
+  // Analysis can replace photo records without changing collection membership.
+  const membership = JSON.stringify(photos.map(({ id }) => id));
+  const [previousMembership, setPreviousMembership] = useState(membership);
+  if (membership !== previousMembership) {
+    const layout = reconcileLayout(composition.layout, photos.map(({ id }) => id));
+    setPreviousMembership(membership);
+    setComposition({ layout, previous: [] });
+    if (layout.locks.length < composition.layout.locks.length) {
+      setReleaseNotice("Collection changes released locks on removed photos or positions outside the grid.");
+    }
+  }
   const [confirmClear, setConfirmClear] = useState(false);
   const dataButton = useRef<HTMLButtonElement>(null);
   const cancelDataReset = useRef<HTMLButtonElement>(null);
@@ -62,7 +79,12 @@ export function CollectionWorkspace() {
     setAnalysisEnabled(Boolean(settings?.analysisEnabled || restored.hasStaleReferences));
     if (!settings) return;
     setWeights(settings.weights);
-    setLargePhotos(settings.largePhotos);
+    setCompactPhotos(settings.compactPhotos ?? (settings.largePhotos === false));
+    if (settings.composition) {
+      const { mode, ...layout } = settings.composition;
+      setComposition({ layout: reconcileLayout(layout, restored.references.map(({ id }) => id)), previous: [] });
+      if (COMPOSITION_MODES.includes(mode)) setMode(mode);
+    }
     setDetailedMatch(settings.detailedMatch);
     setWeightsOpen(settings.weightsOpen);
     if (!window.location.hash && settings.section !== "#collection") {
@@ -70,11 +92,10 @@ export function CollectionWorkspace() {
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     }
   }, [restoreCandidates, restoreReference]);
-  const preferences = useMemo(() => {
-    if (weights === DEFAULT_WEIGHTS && activeSection === "#collection" &&
-      !analysisEnabled && !largePhotos && !detailedMatch && !weightsOpen) return undefined;
-    return { weights, analysisEnabled, largePhotos, detailedMatch, weightsOpen, section: activeSection };
-  }, [weights, analysisEnabled, largePhotos, detailedMatch, weightsOpen, activeSection]);
+  const preferences = useMemo(() => ({
+    weights, analysisEnabled, compactPhotos, detailedMatch, weightsOpen, section: activeSection,
+    composition: { ...composition.layout, mode },
+  }), [weights, analysisEnabled, compactPhotos, detailedMatch, weightsOpen, activeSection, composition.layout, mode]);
   const { ready, status } = useWorkspaceStorage(photos, candidates.photos, preferences, restoreWorkspace);
   const [confirmAll, setConfirmAll] = useState(false);
 
@@ -83,7 +104,10 @@ export function CollectionWorkspace() {
     candidates.clearCollection();
     setWeights(DEFAULT_WEIGHTS);
     setAnalysisEnabled(false);
-    setLargePhotos(false);
+    setCompactPhotos(false);
+    setComposition(EMPTY_COMPOSITION);
+    setMode("cohesive");
+    setReleaseNotice("");
     setDetailedMatch(false);
     setWeightsOpen(false);
     setMatchNotice("");
@@ -102,14 +126,13 @@ export function CollectionWorkspace() {
       <div className="workspace-layout">
         <div className="workspace-rail">
           <nav className="workspace-index" aria-label="Studio sections">
-            {sections.map((name, index) => {
+            {sections.map((name) => {
               const href = `#${sectionId(name)}`;
               const current = activeSection === href;
               return <a className={`index-entry${current ? " current" : ""}`} href={href} key={name}
                 onClick={() => { if (href === "#match" || activeSection === "#match") setAnalysisEnabled(true); }}
                 aria-current={current ? "location" : undefined}>
                 <span>{name}</span>
-                {index === 3 && <small>Upcoming</small>}
               </a>;
             })}
           </nav>
@@ -205,8 +228,8 @@ export function CollectionWorkspace() {
               {photos.length > 0 && (
                 <div className="collection-action">
                   <div className="view-switch" role="group" aria-label="Contact sheet size">
-                    <button type="button" aria-pressed={!largePhotos} onClick={() => setLargePhotos(false)}>Compact</button>
-                    <button type="button" aria-pressed={largePhotos} onClick={() => setLargePhotos(true)}>Large</button>
+                    <button type="button" aria-pressed={compactPhotos} onClick={() => setCompactPhotos(true)}>Compact</button>
+                    <button type="button" aria-pressed={!compactPhotos} onClick={() => setCompactPhotos(false)}>Large</button>
                   </div>
                   <a className="action action-primary" href="#analysis" onClick={() => setAnalysisEnabled(true)}>
                     {analysisEnabled ? "View analysis" : "Analyze collection"}
@@ -214,7 +237,7 @@ export function CollectionWorkspace() {
                 </div>
               )}
               {photos.length > 0 && (
-                <ul className={`contact-sheet collection-sheet${largePhotos ? " photo-large" : ""}`} aria-label="Photographic contact sheet">
+                <ul className={`contact-sheet collection-sheet${compactPhotos ? " photo-compact" : " photo-large"}`} aria-label="Photographic contact sheet">
                   {photos.map(({ id, file, url, width, height }, index) => (
                     <li key={id}>
                       <div className="photo-frame">
@@ -224,7 +247,7 @@ export function CollectionWorkspace() {
                         <button className="remove-photo" aria-label={`Remove ${file.name}`} type="button" onClick={() => removePhoto(id)}>×</button>
                       </div>
                       <div className="photo-caption">
-                        <span className="mono photo-dimensions">{width} × {height}</span>
+                        <span className="mono photo-dimensions">{String(index + 1).padStart(2, "0")} / {width} × {height}</span>
                         <span className="photo-name" title={file.name}>{file.name}</span>
                       </div>
                     </li>
@@ -252,12 +275,9 @@ export function CollectionWorkspace() {
                   setMatchNotice(`${photo.file.name} added to the reference collection.`);
                 }} />
             </div>
-            <section id="compose" hidden={activeSection !== "#compose"} aria-labelledby="compose-title">
-              <div className="collection-heading">
-                <h2 id="compose-title">Compose</h2>
-              </div>
-              <p className="analysis-status">Grid composition is upcoming.</p>
-            </section>
+            {ready && activeSection === "#compose" && <ComposeWorkspace photos={photos} history={composition}
+              setHistory={setComposition} mode={mode} setMode={setMode} releaseNotice={releaseNotice}
+              retryAnalysis={retryAnalysis} />}
           </div>
         </div>
       </div>
