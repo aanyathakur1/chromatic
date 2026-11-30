@@ -1,0 +1,508 @@
+[
+  {
+    "trial": 0,
+    "warmup": true,
+    "size": 6,
+    "upload": 921,
+    "analysis": 370,
+    "candidateUploadAnalysis": 721,
+    "decodeMedian": 35,
+    "analysisRoundTripMedian": 19,
+    "navigation": [
+      33,
+      28,
+      33,
+      35
+    ],
+    "weightsMedian": 17,
+    "move": 30,
+    "optimization": 118,
+    "optimizer": "5,000 swaps tried · 25 ms in worker",
+    "composeRoundTrip": 39,
+    "importingWrites": 25,
+    "importingWriteMedian": 8,
+    "interactionWrites": 15,
+    "interactionWriteMedian": 2,
+    "restore": 204,
+    "restoreStorage": [
+      [
+        "readonly",
+        41
+      ]
+    ],
+    "importingLongTasks": [
+      54,
+      107,
+      63
+    ],
+    "interactionLongTasks": []
+  },
+  {
+    "trial": 0,
+    "warmup": true,
+    "size": 24,
+    "upload": 2556,
+    "analysis": 969,
+    "candidateUploadAnalysis": 2779,
+    "decodeMedian": 32,
+    "analysisRoundTripMedian": 12,
+    "navigation": [
+      37,
+      34,
+      42,
+      52
+    ],
+    "weightsMedian": 16,
+    "move": 19,
+    "optimization": 179,
+    "optimizer": "5,000 swaps tried · 66 ms in worker",
+    "composeRoundTrip": 89,
+    "importingWrites": 89,
+    "importingWriteMedian": 11,
+    "interactionWrites": 14,
+    "interactionWriteMedian": 3,
+    "restore": 405,
+    "restoreStorage": [
+      [
+        "readonly",
+        97
+      ]
+    ],
+    "importingLongTasks": [
+      164,
+      60,
+      176
+    ],
+    "interactionLongTasks": []
+  },
+  {
+    "trial": 1,
+    "warmup": false,
+    "size": 6,
+    "upload": 897,
+    "analysis": 482,
+    "candidateUploadAnalysis": 1216,
+    "decodeMedian": 55,
+    "analysisRoundTripMedian": 32,
+    "navigation": [
+      29,
+      32,
+      32,
+      32
+    ],
+    "weightsMedian": 16,
+    "move": 31,
+    "optimization": 144,
+    "optimizer": "5,000 swaps tried · 31 ms in worker",
+    "composeRoundTrip": 49,
+    "importingWrites": 26,
+    "importingWriteMedian": 9,
+    "interactionWrites": 14,
+    "interactionWriteMedian": 2,
+    "restore": 221,
+    "restoreStorage": [
+      [
+        "readonly",
+        51
+      ]
+    ],
+    "importingLongTasks": [
+      50,
+      53,
+      60,
+      75,
+      81,
+      56,
+      101,
+      115,
+      62
+    ],
+    "interactionLongTasks": []
+  },
+  {
+    "trial": 1,
+    "warmup": false,
+    "size": 24,
+    "upload": 3764,
+    "analysis": 934,
+    "candidateUploadAnalysis": 2710,
+    "decodeMedian": 35,
+    "analysisRoundTripMedian": 13,
+    "navigation": [
+      34,
+      29,
+      35,
+      47
+    ],
+    "weightsMedian": 16,
+    "move": 38,
+    "optimization": 207,
+    "optimizer": "5,000 swaps tried · 88 ms in worker",
+    "composeRoundTrip": 108,
+    "importingWrites": 88,
+    "importingWriteMedian": 14,
+    "interactionWrites": 15,
+    "interactionWriteMedian": 3,
+    "restore": 348,
+    "restoreStorage": [
+      [
+        "readonly",
+        91
+      ]
+    ],
+    "importingLongTasks": [
+      275,
+      57,
+      59,
+      69,
+      55,
+      54,
+      56,
+      54,
+      53,
+      62,
+      55,
+      174,
+      51
+    ],
+    "interactionLongTasks": []
+  },
+  {
+    "trial": 2,
+    "warmup": false,
+    "size": 6,
+    "upload": 905,
+    "analysis": 929,
+    "candidateUploadAnalysis": 1278,
+    "decodeMedian": 46,
+    "analysisRoundTripMedian": 23,
+    "navigation": [
+      28,
+      32,
+      27,
+      46
+    ],
+    "weightsMedian": 17,
+    "move": 15,
+    "optimization": 139,
+    "optimizer": "5,000 swaps tried · 30 ms in worker",
+    "composeRoundTrip": 46,
+    "importingWrites": 26,
+    "importingWriteMedian": 9,
+    "interactionWrites": 13,
+    "interactionWriteMedian": 7,
+    "restore": 190,
+    "restoreStorage": [
+      [
+        "readonly",
+        34
+      ]
+    ],
+    "importingLongTasks": [
+      52,
+      58,
+      51,
+      57,
+      79,
+      123,
+      158
+    ],
+    "interactionLongTasks": []
+  },
+  {
+    "trial": 2,
+    "warmup": false,
+    "size": 24,
+    "upload": 3215,
+    "analysis": 1453,
+    "candidateUploadAnalysis": 2658,
+    "decodeMedian": 33,
+    "analysisRoundTripMedian": 14,
+    "navigation": [
+      35,
+      40,
+      32,
+      42
+    ],
+    "weightsMedian": 17,
+    "move": 18,
+    "optimization": 256,
+    "optimizer": "5,000 swaps tried · 86 ms in worker",
+    "composeRoundTrip": 107,
+    "importingWrites": 91,
+    "importingWriteMedian": 9,
+    "interactionWrites": 15,
+    "interactionWriteMedian": 2,
+    "restore": 285,
+    "restoreStorage": [
+      [
+        "readonly",
+        113
+      ]
+    ],
+    "importingLongTasks": [
+      159,
+      120,
+      114,
+      115,
+      119,
+      96,
+      82,
+      88,
+      165,
+      62
+    ],
+    "interactionLongTasks": []
+  },
+  {
+    "trial": 3,
+    "warmup": false,
+    "size": 6,
+    "upload": 887,
+    "analysis": 452,
+    "candidateUploadAnalysis": 783,
+    "decodeMedian": 34,
+    "analysisRoundTripMedian": 20,
+    "navigation": [
+      29,
+      29,
+      32,
+      32
+    ],
+    "weightsMedian": 16,
+    "move": 31,
+    "optimization": 112,
+    "optimizer": "5,000 swaps tried · 29 ms in worker",
+    "composeRoundTrip": 46,
+    "importingWrites": 25,
+    "importingWriteMedian": 12,
+    "interactionWrites": 15,
+    "interactionWriteMedian": 1,
+    "restore": 231,
+    "restoreStorage": [
+      [
+        "readonly",
+        50
+      ]
+    ],
+    "importingLongTasks": [
+      50,
+      60,
+      85,
+      83
+    ],
+    "interactionLongTasks": []
+  },
+  {
+    "trial": 3,
+    "warmup": false,
+    "size": 24,
+    "upload": 3740,
+    "analysis": 937,
+    "candidateUploadAnalysis": 2740,
+    "decodeMedian": 33,
+    "analysisRoundTripMedian": 12,
+    "navigation": [
+      33,
+      26,
+      34,
+      37
+    ],
+    "weightsMedian": 16,
+    "move": 26,
+    "optimization": 222,
+    "optimizer": "5,000 swaps tried · 80 ms in worker",
+    "composeRoundTrip": 104,
+    "importingWrites": 88,
+    "importingWriteMedian": 11,
+    "interactionWrites": 14,
+    "interactionWriteMedian": 3,
+    "restore": 303,
+    "restoreStorage": [
+      [
+        "readonly",
+        86
+      ]
+    ],
+    "importingLongTasks": [
+      160,
+      57,
+      83,
+      63,
+      68,
+      111,
+      101,
+      112,
+      112,
+      113,
+      115,
+      114,
+      50,
+      56,
+      194
+    ],
+    "interactionLongTasks": []
+  },
+  {
+    "trial": 4,
+    "warmup": false,
+    "size": 6,
+    "upload": 985,
+    "analysis": 915,
+    "candidateUploadAnalysis": 804,
+    "decodeMedian": 42,
+    "analysisRoundTripMedian": 27,
+    "navigation": [
+      29,
+      34,
+      28,
+      32
+    ],
+    "weightsMedian": 17,
+    "move": 31,
+    "optimization": 146,
+    "optimizer": "5,000 swaps tried · 24 ms in worker",
+    "composeRoundTrip": 51,
+    "importingWrites": 26,
+    "importingWriteMedian": 11,
+    "interactionWrites": 13,
+    "interactionWriteMedian": 2,
+    "restore": 209,
+    "restoreStorage": [
+      [
+        "readonly",
+        65
+      ]
+    ],
+    "importingLongTasks": [
+      53,
+      58
+    ],
+    "interactionLongTasks": []
+  },
+  {
+    "trial": 4,
+    "warmup": false,
+    "size": 24,
+    "upload": 3247,
+    "analysis": 935,
+    "candidateUploadAnalysis": 3012,
+    "decodeMedian": 32,
+    "analysisRoundTripMedian": 12,
+    "navigation": [
+      44,
+      21,
+      42,
+      51
+    ],
+    "weightsMedian": 16,
+    "move": 18,
+    "optimization": 192,
+    "optimizer": "5,000 swaps tried · 72 ms in worker",
+    "composeRoundTrip": 93,
+    "importingWrites": 87,
+    "importingWriteMedian": 10,
+    "interactionWrites": 15,
+    "interactionWriteMedian": 2,
+    "restore": 331,
+    "restoreStorage": [
+      [
+        "readonly",
+        100
+      ]
+    ],
+    "importingLongTasks": [
+      160,
+      57,
+      114,
+      97,
+      110,
+      52,
+      162,
+      119,
+      117
+    ],
+    "interactionLongTasks": []
+  },
+  {
+    "trial": 5,
+    "warmup": false,
+    "size": 6,
+    "upload": 873,
+    "analysis": 446,
+    "candidateUploadAnalysis": 796,
+    "decodeMedian": 34,
+    "analysisRoundTripMedian": 27,
+    "navigation": [
+      29,
+      30,
+      29,
+      32
+    ],
+    "weightsMedian": 17,
+    "move": 30,
+    "optimization": 146,
+    "optimizer": "5,000 swaps tried · 31 ms in worker",
+    "composeRoundTrip": 50,
+    "importingWrites": 26,
+    "importingWriteMedian": 10,
+    "interactionWrites": 15,
+    "interactionWriteMedian": 2,
+    "restore": 210,
+    "restoreStorage": [
+      [
+        "readonly",
+        53
+      ]
+    ],
+    "importingLongTasks": [
+      57,
+      67,
+      88,
+      53
+    ],
+    "interactionLongTasks": []
+  },
+  {
+    "trial": 5,
+    "warmup": false,
+    "size": 24,
+    "upload": 3127,
+    "analysis": 1515,
+    "candidateUploadAnalysis": 3036,
+    "decodeMedian": 34,
+    "analysisRoundTripMedian": 15,
+    "navigation": [
+      40,
+      42,
+      39,
+      35
+    ],
+    "weightsMedian": 16,
+    "move": 16,
+    "optimization": 191,
+    "optimizer": "5,000 swaps tried · 63 ms in worker",
+    "composeRoundTrip": 91,
+    "importingWrites": 92,
+    "importingWriteMedian": 11,
+    "interactionWrites": 15,
+    "interactionWriteMedian": 2,
+    "restore": 325,
+    "restoreStorage": [
+      [
+        "readonly",
+        97
+      ]
+    ],
+    "importingLongTasks": [
+      185,
+      51,
+      61,
+      67,
+      210,
+      91,
+      120
+    ],
+    "interactionLongTasks": []
+  }
+]

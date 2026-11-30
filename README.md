@@ -58,3 +58,7 @@ PLAYWRIGHT_MODULE=/tmp/chromatic-browser/node_modules/playwright-core/index.mjs 
 The fixture logs one JSON record each for six and 24 references with an equal number of candidates. See the Phase 5A measurements in [PROJECT.md](PROJECT.md#phase-5a-performance-and-verification).
 
 See [PROJECT.md](PROJECT.md) for the architecture and roadmap and [DESIGN.md](DESIGN.md) for the visual system.
+
+## Scientific evaluation
+
+The [Phase 5C evaluation](docs/evaluation/README.md) compares composition algorithms and modes, measures Match and weight sensitivity, checks fingerprint geometry, and profiles Chromium. It includes raw results, fixture and seed definitions, and figures. To reproduce, serve the static export, run the two scripts under `scripts/evaluation/`, and regenerate summaries with the Python script using the [documented commands](docs/evaluation/README.md#reproduce).

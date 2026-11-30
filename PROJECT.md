@@ -1,6 +1,6 @@
 # Chromatic
 
-**Status** — Phase 5B.2 gives the Visual Fingerprint a data-driven three-dimensional particle structure. Phase 5B introduced the fingerprint and curated sample collections, and Phase 5B.1 refined Analysis.
+**Status** — Phase 5C measures Composition, Match, Visual Fingerprint, and Chromium performance. Phase 5B.2 introduced the current data-driven three-dimensional fingerprint geometry.
 
 **Deadline** — Wednesday, December 2, 2026, at 11:59 PM Eastern time.
 
@@ -259,6 +259,14 @@ Generation includes canonicalization, reclustering, allocation, sampling, and fi
 The Node suite covers order and filename invariance, determinism, proportional allocation, spatial differences, and empty, single-photo, monochromatic, and saturated profiles. Chromium covers picker and sample imports, confirmed replacement and cancellation, failed replacement during candidate preparation, Color Map hover, keyboard and touch, collection name persistence, and byte-identical PNG output across viewport sizes. The existing Studio suite covers the recovery, migration, Match, and Compose workflows on the production static export. Chromium is the browser exercised for Phase 5B.
 
 Review the captured [Afterglow](docs/phase-5b/fingerprint-afterglow.png), [Blue Hour](docs/phase-5b/fingerprint-blue-hour.png), [Chroma](docs/phase-5b/fingerprint-chroma.png), and [mobile Chroma](docs/phase-5b/fingerprint-mobile.png) figures.
+
+## Phase 5C scientific evaluation
+
+The study compares the shipped annealer against original order, seeded random order, and best-improvement greedy swaps on 40 licensed and synthetic fixtures with 6–24 photos. It includes 30 seeds per stochastic comparison and exhaustive six-photo optima. Match uses controlled pixel transformations and all four presets with individual weight perturbations. Fingerprint checks use canonical-model hashes and projected spatial statistics. Repeated Chromium runs separate isolated algorithm measurements from interaction latency on the static export.
+
+Annealing hit all 720 six-photo exact optima, with mixed results against greedy on larger grids. Dynamic increased typical neighbor distance, although licensed layouts stayed below its fixed target on average. Match scores decreased with stronger edits in the tested directions. Spatial rearrangement exposed the effect of raster-dependent palette sampling, and the smallest weight changes only changed the top candidate in near ties. All 210 fingerprint invariance checks passed. These observations characterize the measured objectives, fixtures, and browser.
+
+See the [evaluation report and reproduction commands](docs/evaluation/README.md#reproduce). From the repository root, serve the production export and run `scripts/evaluation/run.mjs` and `scripts/evaluation/interactions.mjs` with the documented Chromium setup. Then regenerate the summaries and figures with `scripts/evaluation/summarize.py`.
 
 ## Risks and decisions to review
 
