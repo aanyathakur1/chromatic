@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 470" role="img" aria-labelledby="title detail">
+<title id="title">Image to collection profile</title><desc id="detail">Canvas downsamples each photo. The worker builds an ordered RGB histogram and converts colors to Lab. Metrics and palette coverage then feed equal-photo aggregation.</desc>
+<rect width="760" height="470" fill="#edede7"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#575751"/></marker></defs>
+<g font-family="Helvetica,Arial,sans-serif">
+<path d="M28 26h30" stroke="#a14825" stroke-width="4"/>
+<text x="70" y="30" font-size="15" font-weight="700" letter-spacing="2" fill="#2445c6">CHROMATIC</text>
+<text x="28" y="72" font-size="32" font-weight="700" fill="#171717">Image to collection profile</text>
+<path d="M232 149h42" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M482 149h42" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M630 193v21H193v17" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M567 214v17" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M193 320v21h88v16" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M567 320v21h-88v16" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<rect x="28" y="108" width="204" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M28 108h204" stroke="#2445c6" stroke-width="2.5"/>
+<text x="41" y="135" font-size="19" font-weight="700" fill="#171717">Canvas sample</text>
+<text x="41" y="158" font-size="16" fill="#3f3f38">sRGB RGBA</text>
+<text x="41" y="179" font-size="16" fill="#3f3f38">Long edge ≤ 128 px</text>
+<rect x="278" y="108" width="204" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M278 108h204" stroke="#2445c6" stroke-width="2.5"/>
+<text x="291" y="135" font-size="19" font-weight="700" fill="#171717">RGB histogram</text>
+<text x="291" y="158" font-size="16" fill="#3f3f38">Integer alpha mass</text>
+<text x="291" y="179" font-size="16" fill="#3f3f38">Ascending RGB keys</text>
+<rect x="528" y="108" width="204" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M528 108h204" stroke="#2445c6" stroke-width="2.5"/>
+<text x="541" y="135" font-size="19" font-weight="700" fill="#171717">CIELAB</text>
+<text x="541" y="158" font-size="16" fill="#3f3f38">Linear RGB → XYZ</text>
+<text x="541" y="179" font-size="16" fill="#3f3f38">D65 reference white</text>
+<rect x="28" y="235" width="330" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M28 235h330" stroke="#2445c6" stroke-width="2.5"/>
+<text x="41" y="262" font-size="19" font-weight="700" fill="#171717">Scalar measurements</text>
+<text x="41" y="285" font-size="16" fill="#3f3f38">Full visible RGB and Lab histogram</text>
+<text x="41" y="306" font-size="16" fill="#3f3f38">Brightness, saturation, contrast, warmth</text>
+<rect x="402" y="235" width="330" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M402 235h330" stroke="#2445c6" stroke-width="2.5"/>
+<text x="415" y="262" font-size="19" font-weight="700" fill="#171717">Dominant palette</text>
+<text x="415" y="285" font-size="16" fill="#3f3f38">Up to 2,048 weighted strata</text>
+<text x="415" y="306" font-size="16" fill="#3f3f38">Seeded K-means++ · up to 5 colors</text>
+<rect x="194" y="361" width="372" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M194 361h372" stroke="#a14825" stroke-width="2.5"/>
+<text x="207" y="388" font-size="19" font-weight="700" fill="#171717">Collection profile</text>
+<text x="207" y="411" font-size="16" fill="#3f3f38">Equal photo weight · recluster swatches</text>
+<text x="207" y="432" font-size="16" fill="#3f3f38">Compute metric means and population SDs</text>
+</g>
+</svg>

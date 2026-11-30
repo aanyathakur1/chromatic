@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 525" role="img" aria-labelledby="title detail">
+<title id="title">Browser-local architecture</title><desc id="detail">Static hosting supplies assets. Within the browser, Studio communicates with Canvas, workers, and IndexedDB. Canvas generates PNG downloads.</desc>
+<rect width="760" height="525" fill="#edede7"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#575751"/></marker></defs>
+<g font-family="Helvetica,Arial,sans-serif">
+<path d="M28 26h30" stroke="#a14825" stroke-width="4"/>
+<text x="70" y="30" font-size="15" font-weight="700" letter-spacing="2" fill="#2445c6">CHROMATIC</text>
+<text x="28" y="72" font-size="32" font-weight="700" fill="#171717">Browser-local architecture</text>
+<rect x="28" y="180" width="704" height="245" fill="none" stroke="#2445c6" stroke-dasharray="5 5"/>
+<text x="40" y="201" font-size="16" font-weight="700" fill="#2445c6">Browser · current origin</text>
+<path d="M380 158v57" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M240 251H139v66" fill="none" stroke="#575751" stroke-width="1.7" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<path d="M380 283v34" fill="none" stroke="#575751" stroke-width="1.7" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<path d="M520 251h101v66" fill="none" stroke="#575751" stroke-width="1.7" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<path d="M139 406v32" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<rect x="240" y="94" width="280" height="63" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M240 94h280" stroke="#2445c6" stroke-width="2.5"/>
+<text x="253" y="121" font-size="19" font-weight="700" fill="#171717">Static Next.js host</text>
+<text x="253" y="144" font-size="16" fill="#3f3f38">Landing, Studio and sample assets</text>
+<rect x="240" y="219" width="280" height="63" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M240 219h280" stroke="#a14825" stroke-width="2.5"/>
+<text x="253" y="246" font-size="19" font-weight="700" fill="#171717">React Studio</text>
+<text x="253" y="269" font-size="16" fill="#3f3f38">Four views and workspace state</text>
+<rect x="44" y="321" width="190" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M44 321h190" stroke="#2445c6" stroke-width="2.5"/>
+<text x="57" y="348" font-size="19" font-weight="700" fill="#171717">Canvas 2D</text>
+<text x="57" y="371" font-size="16" fill="#3f3f38">Decode and sample</text>
+<text x="57" y="392" font-size="16" fill="#3f3f38">Draw and export</text>
+<rect x="258" y="321" width="244" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M258 321h244" stroke="#2445c6" stroke-width="2.5"/>
+<text x="271" y="348" font-size="19" font-weight="700" fill="#171717">Web Workers</text>
+<text x="271" y="371" font-size="16" fill="#3f3f38">Per-photo analysis</text>
+<text x="271" y="392" font-size="16" fill="#3f3f38">Composition search</text>
+<rect x="526" y="321" width="190" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M526 321h190" stroke="#2445c6" stroke-width="2.5"/>
+<text x="539" y="348" font-size="19" font-weight="700" fill="#171717">IndexedDB</text>
+<text x="539" y="371" font-size="16" fill="#3f3f38">Photos and previews</text>
+<text x="539" y="392" font-size="16" fill="#3f3f38">Profiles and settings</text>
+<rect x="44" y="442" width="190" height="63" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M44 442h190" stroke="#a14825" stroke-width="2.5"/>
+<text x="57" y="469" font-size="19" font-weight="700" fill="#171717">PNG downloads</text>
+<text x="57" y="492" font-size="16" fill="#3f3f38">Artwork, poster or grid</text>
+</g>
+</svg>

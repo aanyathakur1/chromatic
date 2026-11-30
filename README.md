@@ -1,64 +1,84 @@
 # Chromatic
 
-Chromatic is a computational creative direction platform.
+**The mathematics of taste.**
 
-> The mathematics of taste.
+[Open the live application](https://chromatic-three.vercel.app/) · [Technical case study](docs/CASE_STUDY.md)
 
-## Preview locally
+Chromatic is a computational creative direction tool for understanding, comparing, and sequencing photographs. When a group of images feels coherent, its palette and tone can help explain what holds it together. Chromatic makes those features visible and gives you controls for deciding which similarities matter.
 
-Use Node.js 22 or later.
+Photographers and collection curators can shortlist images for a series. Designers, visual artists, and creative directors can study references, test a candidate image against an established direction, and compare different contact-sheet arrangements.
+
+![Chromatic landing page with the wordmark, tagline, and Studio entry](docs/assets/landing-page.png)
+
+## Explore the Studio
+
+| Workspace | What you can do |
+| --- | --- |
+| **Collection** | Build a contact sheet of up to 24 JPEG, PNG, or WebP photos, or load one of three bundled sample collections. |
+| **Analysis** | Inspect proportional palettes, brightness, saturation, light–dark contrast, and a blue–yellow warmth proxy. Explore the individual palette colors on the interactive Color Map. |
+| **Match** | Rank candidate photos against the reference collection. Inspect six score components, choose a preset or set your own weights, and promote candidates into the collection. |
+| **Compose** | Edit a three-column grid, lock positions, and compare your layout with a proposal optimized for Cohesive, Balanced, or Dynamic transitions. Export a cropped PNG contact sheet. |
+| **Visual Fingerprint** | Turn the Analysis profile into a deterministic 24,000-particle artwork and export it as a PNG artwork or poster. |
+
+![Analysis showing Afterglow's proportional collection palette, light and tone readings, and interactive Color Map](docs/assets/analysis-color-map.png)
+
+![Compose comparing the original and optimized arrangements of six Afterglow photographs](docs/assets/compose-comparison.png)
+
+![Visual Fingerprint artwork generated from the Afterglow collection](docs/assets/visual-fingerprint.png)
+
+See the [full Studio screenshot gallery](docs/CASE_STUDY.md#studio-gallery).
+
+## How it works
+
+Next.js exports a static site. React manages the workspace, Canvas handles image sampling and export, and two Web Workers handle photo analysis and composition search. The TypeScript algorithms run on plain values and typed arrays, so the same methods can be tested independently of the UI.
+
+Analysis uses alpha-weighted sRGB samples and seeded clustering in CIELAB to estimate palette coverage and tonal statistics. Match combines perceptual color distances, projected palette transport, and four tone and color measurements. Compose scores neighbor transitions, row and column balance, and clustering. It compares independent greedy and simulated-annealing searches from the current arrangement. [Architecture and mathematical methods](docs/CASE_STUDY.md)
+
+## What the experiments found
+
+- The Phase 5C annealer reached the exhaustive optimum in **720 of 720 unlocked six-photo trials** under the tested objectives. [Phase 5C composition data](docs/evaluation/compose.json.gz)
+- In Phase 5D, the hybrid improved on annealing alone in **1,516 of 7,200 paired trials** and tied the other 5,684 within the study tolerance. Trials included unlocked grids and grids with their first and last slots locked. [Phase 5D strategy study](docs/evaluation/refinement/README.md#composition)
+- The median Match score for **27 exact reversals of already sampled rasters** rose from **95.14 to 100**. A stronger edit scored below its weaker counterpart in all **216 controlled comparisons** in each build. [Phase 5D pixel-order study](docs/evaluation/refinement/README.md#pixel-order-and-match)
+- Fingerprint model hashes matched across **210 of 210** combined filename and photo-order checks on seven fixtures. [Phase 5C fingerprint data](docs/evaluation/fingerprints.json)
+
+These experiments measure the software on defined fixtures. Aesthetic choices remain with the person using the tool. Color and tone profiles omit subjects, narrative, crop, and fine detail. The grid objective is a heuristic, and benchmark coverage centers on Chromium. [Limitations and future research](docs/CASE_STUDY.md#limitations-and-future-research)
+
+## Privacy
+
+The host serves the application and bundled examples. Studio processes user photos, previews, and computed features in the browser. The workspace and preferences persist in this browser’s origin-scoped IndexedDB. Use **Local data → Clear all workspace data** to remove both photo sets and reset preferences. Browser storage eviction or clearing site data can remove a saved workspace. [Storage architecture](PROJECT.md#local-workspace-storage)
+
+## Run locally
+
+Use Node.js 22.18 or later. Open the URL printed by Next.js and choose **Enter Studio**.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the local URL printed by Next.js. The landing page links to the studio at `/studio/`. Add JPEG, PNG, or WebP files by browsing or dropping them onto the contact sheet upload area. Choose **Analyze collection** to see palettes, brightness, saturation, light–dark contrast, and blue–yellow warmth. Open **Match** to upload and rank separate candidates, inspect their compatibility with the analyzed reference collection, choose a preset or adjust what matters to you, and move a candidate into the collection. Photos, analysis, and preferences are saved locally in this browser on this device. Use **Local data → Clear all workspace data** to remove both photo sets and reset Studio preferences. **Clear collection** only clears the references.
-
-In **Analysis**, use numbered photographs or the color list to inspect the Color Map. Choose **Zoom to colors** to fit the visible colors or **Fixed scale** to compare collections on the same scale. Tab to the plot and use the arrow keys to cycle through measured colors, including overlapping dots. **Light & tone** shows each photograph, the collection average, and a reading based on the measured values. Technical details explain the blue–yellow warmth scale and variation. Use **Export artwork** or **Export poster** to save the collection’s Visual Fingerprint as a PNG. The [Phase 5B.1 comparison](docs/phase-5b-refinement/README.md) includes before and after captures and the three artwork experiments.
-
-Open **Compose** to sequence the reference photographs. In **Edit**, drag between unlocked slots or use **Move** and **Swap** with the keyboard. **Preview** shows the clean grid, and **Compare** puts the original and the proposed arrangement side by side after optimization. Choose **Cohesive**, **Balanced**, or **Dynamic**, optimize, and accept or reject the proposal. **Undo** restores the previous layout edit. **Reset layout** restores Collection order and unlocks positions.
-
-Select a square, portrait, or landscape crop and use **Fit to screen** to see more of the sheet. **Export composition as PNG** saves the current arrangement from Edit, the shown arrangement from Preview, or the selected arrangement from Compare. Export uses the original files and the selected center crop. Scoring uses full-image color and tone. Compose order, locks, mode, and display preferences are stored locally, along with your Match preset or custom weights.
-
-Scores combine Lab palette and tonal distances between neighbors, feature distribution across rows and columns, and clustering of similar photos. Each mode weights these terms and targets different neighbor contrast. Dynamic estimates a strong contrast target from the collection’s pairwise distances. A Web Worker compares best-improvement swaps with an independent seeded annealing search and offers the highest-scoring layout it finds, including the starting layout. The score is a heuristic for the selected mode. It uses cached Visual DNA and excludes subject matter and crop.
+Run the static export and checks from the repository root.
 
 ```sh
 npm run lint
-npm run typecheck
 npm test
 npm run build
-```
-
-In **Analysis**, name the collection, inspect its generative Visual Fingerprint, and download an artwork PNG or an editorial poster. The interactive **Color Map** lets you inspect measured palette centers and switch between the whole collection and a single photograph. Open **Sample collections** above the Collection contact sheet to load Afterglow, Blue Hour, or Chroma. Each uses six reference photos and three candidates. Studio asks for confirmation before replacing existing photographs. [Sample photography credits](public/samples/credits.html)
-
-The webpack production build bundles both the analysis and composition workers and writes static files to `out/`. Serve that folder with a static HTTP server.
-
-To run the Chromium integration test against the export, install Playwright Core into a temporary directory and use a local Chromium binary. Run the server and the test in separate terminals.
-
-```sh
+npm run typecheck
 python3 -m http.server 4173 --bind 127.0.0.1 --directory out
 ```
 
-```sh
-npm install --prefix /tmp/chromatic-browser --cache /tmp/chromatic-npm playwright-core
-PLAYWRIGHT_MODULE=/tmp/chromatic-browser/node_modules/playwright-core/index.mjs \
-  CHROMIUM_PATH=/usr/bin/chromium node --test tests/studio.browser.mjs tests/fingerprint.browser.mjs
-```
-
-The Chromium suite covers Color Map keyboard and touch inspection, coincident points, fingerprint export fidelity, Compose editing and export, presets, IndexedDB migration, and reopening. Set `STUDIO_SCREENSHOT_DIR` when running the Chromium test to capture the populated workspaces and the three sample fingerprints at desktop and phone sizes. See [PROJECT.md](PROJECT.md#phase-5b-visual-fingerprint) for the mathematical mappings and [Phase 5B.1 verification](PROJECT.md#phase-5b1-verification) for test and rendering results. Browser checks use Chromium, and the reading thresholds are editorial.
-
-Run the profiling fixture against an export at `STUDIO_URL` with the same Playwright and Chromium settings.
+With that server running, use a local Chromium binary and run the integration suite in a second terminal.
 
 ```sh
+npm install --prefix /tmp/chromatic-browser playwright-core@1.65.1
 PLAYWRIGHT_MODULE=/tmp/chromatic-browser/node_modules/playwright-core/index.mjs \
-  STUDIO_URL=http://127.0.0.1:4173 node tests/studio-profile.mjs
+  CHROMIUM_PATH=/usr/bin/chromium \
+  node --test tests/studio.browser.mjs tests/fingerprint.browser.mjs
 ```
 
-The fixture logs one JSON record each for six and 24 references with an equal number of candidates. See the Phase 5A measurements in [PROJECT.md](PROJECT.md#phase-5a-performance-and-verification).
+The experiment reports include fixture definitions, seeds, raw data, and reproduction commands. For historical Phase 5C numbers, run the evaluation harness from commit `99387c4`, which contains the harness, and serve its export. The evaluated application revision is `833dce6`. Phase 5D uses `99387c4` as its comparison baseline and the feature-freeze build for the revised side. Use scratch output paths for the evaluation harnesses and an isolated checkout at `833dce6` for the geometry contact sheets. [Phase 5C reproduction](docs/evaluation/README.md#reproduce) · [Phase 5D reproduction](docs/evaluation/refinement/README.md#reproduce) · [Geometry study](docs/phase-5b-geometry/README.md#reproduce-the-contact-sheets)
 
-See the [Phase 5D refinement report](docs/evaluation/refinement/README.md) for the comparisons, limitations, and unlabeled contact sheets. See [PROJECT.md](PROJECT.md) for the architecture and roadmap and [DESIGN.md](DESIGN.md) for the visual system.
+## Credits and licensing
 
-## Scientific evaluation
+The Afterglow, Blue Hour, and Chroma photographs come from Wikimedia Commons via Moquette Backgrounds. Each photograph retains its own Creative Commons license, including ShareAlike terms where specified. The Studio captures show the credited images with display resizing and, in some views, center cropping. The repository contains no project-wide source-code license. [Individual creators, sources, licenses, and modifications](public/samples/credits.html)
 
-The [Phase 5C evaluation](docs/evaluation/README.md) compares composition algorithms and modes, measures Match and weight sensitivity, checks fingerprint geometry, and profiles Chromium. It includes raw results, fixture and seed definitions, and figures. To reproduce, serve the static export, run the two scripts under `scripts/evaluation/`, and regenerate summaries with the Python script using the [documented commands](docs/evaluation/README.md#reproduce).
+[Project specification](PROJECT.md) · [Design system](DESIGN.md)
