@@ -1,5 +1,5 @@
 import { rgbToLab } from "./color.ts";
-import { clusterPalette, seededRandom, type Swatch, type WeightedColor } from "./palette.ts";
+import { clusterPalette, type Swatch, type WeightedColor } from "./palette.ts";
 
 export const METRICS = ["brightness", "saturation", "contrast", "warmth"] as const;
 export type Metric = typeof METRICS[number];
@@ -11,14 +11,19 @@ const PALETTE_SAMPLES = 2048;
 
 function paletteSamples(pixels: WeightedColor[]) {
   if (pixels.length <= PALETTE_SAMPLES) return pixels;
-  const random = seededRandom(32);
-  return Array.from({ length: PALETTE_SAMPLES }, (_, i) => {
-    const start = Math.floor(i * pixels.length / PALETTE_SAMPLES);
-    const end = Math.floor((i + 1) * pixels.length / PALETTE_SAMPLES);
-    const size = end - start;
-    const pixel = pixels[start + Math.floor(random() * size)];
-    return { lab: pixel.lab, weight: pixel.weight * size };
-  });
+  // Split cumulative alpha mass into equal strata and represent each at its midpoint.
+  const total = pixels.reduce((sum, { weight }) => sum + weight, 0);
+  const sampled: WeightedColor[] = [];
+  let index = 0;
+  let cumulative = pixels[0].weight;
+  for (let i = 0; i < PALETTE_SAMPLES; i++) {
+    const midpoint = (i + 0.5) * total / PALETTE_SAMPLES;
+    while (cumulative <= midpoint) cumulative += pixels[++index].weight;
+    const last = sampled.at(-1);
+    if (last?.lab === pixels[index].lab) last.weight++;
+    else sampled.push({ lab: pixels[index].lab, weight: 1 });
+  }
+  return sampled;
 }
 
 function tonalContrast(pixels: WeightedColor[], total: number) {
@@ -35,21 +40,28 @@ function tonalContrast(pixels: WeightedColor[], total: number) {
 }
 
 // Input is unpremultiplied, encoded sRGB Canvas RGBA. Metrics use every
-// nontransparent downsampled pixel. Only palette estimation is subsampled.
+// nontransparent downsampled pixel. Canonical RGB order fixes accumulation,
+// palette sampling, and the traversal used by seeded clustering.
 export function analyzePixels(rgba: Uint8ClampedArray): PhotoAnalysis {
+  const histogram = new Map<number, number>();
+  for (let i = 0; i < rgba.length; i += 4) {
+    const alpha = rgba[i + 3];
+    if (!alpha) continue;
+    const color = (rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2];
+    histogram.set(color, (histogram.get(color) ?? 0) + alpha);
+  }
+
   const pixels: WeightedColor[] = [];
   let lightness = 0;
   let saturation = 0;
   let warmth = 0;
   let total = 0;
-
-  for (let i = 0; i < rgba.length; i += 4) {
-    // Alpha bytes are proportional to alpha in [0, 1] and cancel on normalization.
-    const weight = rgba[i + 3];
-    if (!weight) continue;
-    const r = rgba[i];
-    const g = rgba[i + 1];
-    const b = rgba[i + 2];
+  for (const color of Array.from(histogram.keys()).sort((a, b) => a - b)) {
+    // Integer alpha weights add exactly at the supported sample size.
+    const weight = histogram.get(color)!;
+    const r = color >> 16;
+    const g = (color >> 8) & 255;
+    const b = color & 255;
     const lab = rgbToLab([r, g, b]);
     const max = Math.max(r, g, b);
     const hsvSaturation = max ? (max - Math.min(r, g, b)) / max : 0;

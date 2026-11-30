@@ -2,6 +2,13 @@ import { METRICS, type CollectionProfile, type PhotoAnalysis } from "@/domain/an
 import { metricReading } from "@/domain/metric-reading";
 import { share } from "./palette-strip";
 
+const descriptions = {
+  brightness: "How light or dark the photograph is overall.",
+  saturation: "How vivid or muted its colors are.",
+  contrast: "How far apart its darker and lighter tones are.",
+  warmth: "Whether its colors lean more toward blue or yellow.",
+};
+
 const scales = {
   brightness: ["Brightness", "Dark", "Bright"],
   saturation: ["Saturation", "Muted", "Vivid"],
@@ -13,7 +20,7 @@ export function MetricDistributions({ profile, analyses }: { profile: Collection
   return (
     <figure className="metric-sheet">
       <h3>Light &amp; tone</h3>
-      <figcaption>Ticks mark photographs. The diamond shows the collection average.</figcaption>
+      <figcaption>Each line represents a photograph. The diamond shows the collection average.</figcaption>
       {METRICS.map((metric) => {
         const [label, low, high] = scales[metric];
         const warmth = metric === "warmth";
@@ -32,6 +39,7 @@ export function MetricDistributions({ profile, analyses }: { profile: Collection
             </div>
             <div className="metric-extents mono"><span>{low}</span><span>{high}</span></div>
             <p className="metric-reading">{metricReading(metric, profile)}</p>
+            <p className="metric-reading">{descriptions[metric]}</p>
           </div>
         );
       })}

@@ -4,9 +4,20 @@ import { share } from "./palette-strip";
 
 type AnalyzedPhoto = { id: string; name: string; url: string; number: number; analysis: PhotoAnalysis };
 const grid = [-100, -50, 0, 50, 100];
+const plotHalfSize = 120;
+
+function gridAt(center: number, scale: number) {
+  if (scale === 1 && center === 0) return grid;
+  const step = 50 / scale;
+  const first = Math.ceil((center - plotHalfSize / scale) / step);
+  const last = Math.floor((center + plotHalfSize / scale) / step);
+  return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
+}
+const zoomPadding = 28;
 
 export function ColorScatter({ photos }: { photos: AnalyzedPhoto[] }) {
   const picker = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(false);
   const [photoId, setPhotoId] = useState("");
   const [activeKey, setActiveKey] = useState("");
   const [hoverKey, setHoverKey] = useState("");
@@ -18,6 +29,21 @@ export function ColorScatter({ photos }: { photos: AnalyzedPhoto[] }) {
   const chosen = points.find(({ key }) => key === activeKey);
   const active = points.find(({ key }) => key === hoverKey) ?? chosen;
   const tabKey = chosen?.key ?? points[0]?.key;
+  const coordinates = points.map(({ lab }) => lab);
+  const aValues = coordinates.map(([, a]) => a);
+  const bValues = coordinates.map(([, , b]) => b);
+  const minA = Math.min(...aValues);
+  const maxA = Math.max(...aValues);
+  const minB = Math.min(...bValues);
+  const maxB = Math.max(...bValues);
+  const zoomed = zoom && points.length > 0;
+  const centerA = zoomed ? (minA + maxA) / 2 : 0;
+  const centerB = zoomed ? (minB + maxB) / 2 : 0;
+  const scale = zoomed ? (plotHalfSize - zoomPadding) / Math.max(8, (maxA - minA) / 2, (maxB - minB) / 2) : 1;
+  const x = (a: number) => 165 + (a - centerA) * scale;
+  const y = (b: number) => 139 - (b - centerB) * scale;
+  const ticksA = gridAt(centerA, scale);
+  const ticksB = gridAt(centerB, scale);
 
   function selectPhoto(id: string, keepColor = false) {
     setPhotoId(id);
@@ -28,7 +54,7 @@ export function ColorScatter({ photos }: { photos: AnalyzedPhoto[] }) {
   return (
     <figure className="scatter-sheet">
       <h3>Color Map</h3>
-      <figcaption>Colors near the center are more neutral. Farther out, the color is stronger (greater chroma). Lightness is independent of position.</figcaption>
+      <figcaption>The map shows how green or red and how blue or yellow each color is. A color’s position does not tell you how light or dark it is.</figcaption>
       <div className="scatter-photos" role="group" aria-label="Photograph view" ref={picker}>
         <button type="button" aria-pressed={!selected} onClick={() => selectPhoto("")}>All photographs</button>
         {photos.map(({ id, url, name, number }) =>
@@ -38,11 +64,19 @@ export function ColorScatter({ photos }: { photos: AnalyzedPhoto[] }) {
             <img src={url} alt="" loading="lazy" /><span>{number}</span>
           </button>)}
       </div>
+      <div className="view-switch" role="group" aria-label="Color Map scale">
+        <button type="button" aria-pressed={!zoomed} onClick={() => setZoom(false)}>Fixed scale</button>
+        <button type="button" aria-pressed={zoomed} disabled={!points.length} onClick={() => setZoom(true)}>Zoom to colors</button>
+      </div>
+      <p className="mono scatter-scale" aria-live="polite">{zoomed
+        ? `Zoomed to ${selected ? `photograph ${selected.number}` : "collection colors"} · ${(240 / scale).toFixed(1)} Lab units across`
+        : "Fixed scale · 240 Lab units across"}</p>
       <svg viewBox="0 0 330 278" role="group" aria-label="Palette plot. Use arrow keys to move between dots.">
         <rect x="45" y="19" width="240" height="240" rx="1" className="scatter-frame" />
-        {grid.map((tick) => <g key={tick} className={tick === 0 ? "scatter-origin" : "scatter-grid"} aria-hidden="true">
-          <path d={`M${165 + tick} 19v240 M45 ${139 - tick}h240`} />
-        </g>)}
+        {ticksA.map((tick) => <path key={tick} className={tick === 0 ? "scatter-origin" : "scatter-grid"}
+          d={`M${x(tick)} 19v240`} aria-hidden="true" />)}
+        {ticksB.map((tick) => <path key={tick} className={tick === 0 ? "scatter-origin" : "scatter-grid"}
+          d={`M45 ${y(tick)}h240`} aria-hidden="true" />)}
         {points.map(({ lab: [, a, b], hex, proportion, key, photo, i }, index) => {
           const radius = Math.sqrt(proportion / visible.length) * 24;
           return (
@@ -68,12 +102,12 @@ export function ColorScatter({ photos }: { photos: AnalyzedPhoto[] }) {
                     (index + offset + points.length) % points.length]?.focus();
                 }
               }}>
-              <circle cx={165 + a} cy={139 - b} r={Math.max(10, radius)} fill="transparent" />
-              <circle cx={165 + a} cy={139 - b} r={radius} fill={hex} className="scatter-point" />
+              <circle cx={x(a)} cy={y(b)} r={Math.max(10, radius)} fill="transparent" />
+              <circle cx={x(a)} cy={y(b)} r={radius} fill={hex} className="scatter-point" />
             </g>
           );
         })}
-        {active && <circle cx={165 + active.lab[1]} cy={139 - active.lab[2]}
+        {active && <circle cx={x(active.lab[1])} cy={y(active.lab[2])}
           r={Math.max(5, Math.sqrt(active.proportion / visible.length) * 24 + 2)}
           className="scatter-ring" aria-hidden="true" />}
         <text x="165" y="13" textAnchor="middle">More Yellow</text>

@@ -281,7 +281,8 @@ test("Studio restores local data across reloads and Chromium restarts", async ()
         records.onsuccess = () => {
           const cursor = records.result;
           if (!cursor) return;
-          cursor.update({ ...cursor.value, analysisVersion: 0 });
+          // These transparent pixels cannot produce an analysis. Migration must decode the original.
+          cursor.update({ ...cursor.value, analysisVersion: 1, pixels: new Uint8ClampedArray(4) });
           cursor.continue();
         };
       };
@@ -292,6 +293,22 @@ test("Studio restores local data across reloads and Chromium restarts", async ()
     await scoreCards().nth(3).waitFor();
     await page.waitForFunction(() => document.querySelectorAll(".match-score strong").length === 4);
     assert.equal(newWorkerJobs, 8);
+    await saved();
+    const regenerated = await page.evaluate(() => new Promise((resolve, reject) => {
+      const open = indexedDB.open("chromatic-studio");
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const read = db.transaction("photos").objectStore("photos").getAll();
+        read.onerror = () => { db.close(); reject(read.error); };
+        read.onsuccess = () => {
+          db.close();
+          resolve(read.result.filter((photo) => photo.analysisVersion === 2 &&
+            photo.result?.analysis && photo.pixels.length > 4).length);
+        };
+      };
+    }));
+    assert.equal(regenerated, 8);
 
     const screenshots = process.env.STUDIO_SCREENSHOT_DIR;
     if (screenshots) await mkdir(screenshots, { recursive: true });
@@ -665,7 +682,7 @@ test("Compose migrates a version 1 workspace, edits layouts, runs the worker, an
     await optimize();
     await button("Accept arrangement").waitFor();
     await page.getByLabel("Crop", { exact: true }).selectOption("1:1");
-    const stats = await page.getByText(/5,000 swaps tried/).textContent();
+    const stats = await page.getByText(/swaps tried/).textContent();
     t.diagnostic(`24 photographs in Chromium · ${stats}`);
     for (const [width, height] of [[1440, 900], [1280, 800], [768, 900], [390, 844], [320, 700]]) {
       await page.setViewportSize({ width, height });

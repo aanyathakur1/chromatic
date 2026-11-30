@@ -1,6 +1,6 @@
 # Chromatic
 
-**Status** — Phase 5C measures Composition, Match, Visual Fingerprint, and Chromium performance. Phase 5B.2 introduced the current data-driven three-dimensional fingerprint geometry.
+**Status** — Phase 5D refines Compose, Match analysis, and Studio usability ahead of launch preparation.
 
 **Deadline** — Wednesday, December 2, 2026, at 11:59 PM Eastern time.
 
@@ -32,7 +32,7 @@ src/
     analysis.ts                Pixel statistics and equal-photo collection profile
     palette.ts                 Seeded weighted clustering
     matching.ts                Palette distances, tolerance, score and ranking
-    composition.ts             Grid objective and simulated annealing
+    composition.ts             Grid objective, greedy swaps, and simulated annealing
     composition-layout.ts      Slot locks, membership reconciliation, undo and reset
   workers/
     analysis.worker.ts         Per-photo analysis of transferred RGBA buffers
@@ -53,7 +53,7 @@ The Studio opens the `chromatic-studio` IndexedDB database during client initial
 
 A read-write transaction updates changed records, removes deleted records, and commits the manifest together. Promotion edits the two ordered lists without duplicating the underlying photo record. Writes are serialized in each tab. The manifest revision prevents an older tab from overwriting changes saved by another tab. Reload that tab to resume saving with the latest data.
 
-Bump the database schema version for record migrations. Bump the analysis cache version when analysis outputs or worker algorithms change. Restoration retains the photos and schedules replacement analyses for incompatible results. If sampling changes, migrate or regenerate the stored RGBA from the original file as part of that upgrade.
+Bump the database schema version for record migrations. Bump the analysis cache version when analysis outputs or worker algorithms change. Restoration retains photographs, previews, IDs, and preferences. For an incompatible analysis, Studio queues the saved original for a fresh 128-pixel sRGB readback and worker analysis. The new sample and versioned result are saved together. Valid cached results can still be restored directly. The IndexedDB schema stays at version 2.
 
 Storage is scoped to the browser profile and origin. Redeployments at the same origin can restore the workspace. Different domains, including Vercel preview URLs, use separate storage. Private browsing, browser storage eviction, or clearing site data can remove saved work. Quota errors and unavailable storage leave Studio usable in memory and show a status message. Recent changes can be lost if the page closes before a save commits. This storage does not require an account, server API, or deployed database.
 
@@ -76,11 +76,11 @@ For a normalized encoded sRGB channel `c`, linearize with `c/12.92` for `c ≤ 0
 
 Metrics use all visible pixels in the Canvas buffer. Alpha is the stored alpha byte divided by 255, which is equivalent to using bytes directly in these normalized statistics. A weighted percentile is the smallest L* whose cumulative alpha reaches the percentile threshold. Brightness, saturation, and contrast are fractions in [0, 1] displayed as percentages. Saturation is encoded HSV chroma divided by the maximum channel and is sensitive to small channel differences in shadows. Brightness describes the mean tone and contrast describes percentile spread. They omit spatial detail and contrast can miss isolated peaks. Cool–warm stays in raw b* units and does not measure color temperature or aesthetic quality.
 
-For the per-photo palette, use all visible pixels when there are at most 2,048. For larger buffers, split the visible pixels in row order into 2,048 contiguous strata, draw one pixel per stratum with seed 32, and multiply its alpha by the stratum size. Use weighted K-means++ with seed 42 for both palette levels. Pick the first center in proportion to weight and each later center in proportion to weight times squared distance to its nearest existing center. Lloyd updates run up to 12 iterations with up to five centers, stopping early when assignments stabilize. Ties go to the first center. Reseed empty clusters at the largest weighted residual or drop them if no residual remains. The final pass reports each occupied cluster's weighted centroid and coverage, descending by coverage. Stored Lab centroids retain full precision.
+For each photograph, combine identical encoded sRGB colors in a histogram weighted by integer alpha bytes and process distinct RGB values in ascending packed RGB order. Metrics use the full weighted histogram. For the palette, use every histogram entry when there are at most 2,048 distinct colors. For larger histograms, divide the cumulative alpha weight into 2,048 equal strata, select the color at each stratum midpoint, and combine repeated selections. Use weighted K-means++ with seed 42 for both palette levels. Pick the first center in proportion to weight and each later center in proportion to weight times squared distance to its nearest existing center. Lloyd updates run up to 12 iterations with up to five centers, stopping early when assignments stabilize. Ties go to the first center. Reseed empty clusters at the largest weighted residual or drop them if no residual remains. The final pass reports each occupied cluster's weighted centroid and coverage, descending by coverage. Stored Lab centroids retain full precision.
 
 The collection palette reclusters per-photo centroids weighted by their within-photo coverage divided by the number of successfully analyzed photographs. Each successful photograph contributes one equal share regardless of resolution. Metric means are arithmetic means of per-photo metrics and variability is population standard deviation, `√(Σ(xᵢ − μ)²/N)`, in the same units. For a single photo, the between-photo deviation is zero. During analysis, the dashboard shows the completed subset with a count, and excludes failed analyses with a reason shown by photograph. The a*/b* plot shows per-photo palette centroids with circle area proportional to their collection weight. Lightness is omitted from the projection and overlapping marks can hide points.
 
-Palette counts estimate visible color coverage after downsampling and subsampling. Small or finely patterned regions may disappear. A Lab centroid can fall outside sRGB and display clipping changes its appearance. The same pixel buffer and order yield the same output, with small cross-browser differences possible in decoded or resampled pixels.
+Palette counts estimate visible color coverage after downsampling and subsampling. Small or finely patterned regions may disappear. A Lab centroid can fall outside sRGB and display clipping changes its appearance. Equivalent weighted color distributions in the sampled buffer yield the same per-photo analysis, independent of pixel order. Browser decode, orientation, color management, and interpolation can change that distribution.
 
 ### 3. Candidate fit and preference weights
 
@@ -121,15 +121,15 @@ Means over empty sets are zero. Each loss is normalized to [0, 1]. Component sco
 | --- | ---: | ---: | ---: | ---: |
 | Cohesive | 0.00 | 80% | 15% | 5% |
 | Balanced | 0.40 | 25% | 60% | 15% |
-| Dynamic | 0.75 | 65% | 25% | 10% |
+| Dynamic | Collection-relative, capped at 0.75 | 65% | 25% | 10% |
 
-Cohesive favors smooth transitions and can yield blocks of similar photos. Balanced emphasizes distributing features while tolerating larger jumps. Dynamic favors strong neighboring differences up to its target, with a cost for overshooting. The targets and weights are heuristic. Palette and tonal statistics omit subject matter, photographic composition, and crop. Symmetric layouts can tie, and the distribution of available photos and locks limits feasible outcomes. Interpret scores within the same collection and mode.
+Cohesive favors smooth transitions and can yield blocks of similar photos. Balanced emphasizes distributing features while tolerating larger jumps. Dynamic uses the sorted distances across all distinct photograph pairs. Set its target to the element at zero-based index `floor(0.90 × (pair count − 1))`, capped at 0.75. Collections without a pair have target zero. Squared deviations penalize distances on either side of the target. The targets and weights are heuristic. Palette and tonal statistics omit subject matter, photographic composition, and crop. Symmetric layouts can tie, and the distribution of available photos and locks limits feasible outcomes. Interpret scores within the same collection and mode.
 
-#### Simulated annealing
+#### Best of greedy and simulated annealing
 
-Start from the current order and uniformly sample two distinct unlocked positions for each proposal using the shared seeded PRNG (default seed 42). For proposal index `k = 0..4999`, use `T(k) = 0.02 × (0.0002 / 0.02)^(k / 4999)`. Define `Δ = (proposed score − current score) / 100`. Accept if Δ is nonnegative, otherwise accept with probability `exp(Δ / T)`. Retain the best seen order, preserve the earliest order on ties, and include the starting order in the search record. With fewer than two movable slots or a score of 100, return immediately. The search guarantees no lower returned score and is heuristic about global optimality.
+Both searches start from the current order and use the same score. Greedy scans all unlocked swaps in slot order, applies the best improvement exceeding 10⁻¹⁰ points, and repeats until no swap improves the score. Annealing independently and uniformly samples two distinct unlocked positions for each proposal using the shared seeded PRNG (default seed 42). For proposal index `k = 0..4999`, use `T(k) = 0.02 × (0.0002 / 0.02)^(k / 4999)`. Define `Δ = (proposed score − current score) / 100`. Accept if Δ is nonnegative, otherwise accept with probability `exp(Δ / T)`. Retain whichever search produced the highest score and include the starting order as the first candidate. Equal final scores retain the earlier incumbent. With fewer than two movable slots or a score of 100, return immediately. The search guarantees no lower returned score and is heuristic about global optimality.
 
-The worker receives only cached analyses, lock indices, mode, and seed. It precomputes distances in O(n²) and evaluates each proposal in O(n) at the three-column cap. It returns the best order, both sets of scores, gain in points, elapsed worker milliseconds, and proposal count. The UI computes the current score from the same objective, terminates canceled or obsolete workers, and automatically opens a side-by-side comparison for review before committing the proposal. A failed photo analysis leaves manual editing available, with a retry action to enable scoring. Unaccepted proposals and undo history are session state.
+The worker receives only cached analyses, lock indices, mode, and seed. It precomputes distances and pair penalties in O(n²) and evaluates each proposal in O(n) at the three-column cap. Studio starts the worker when Compose has scores and at least two unlocked slots. It reuses the worker after a completed search and terminates in-flight work when canceled or obsolete. It returns the best order, both sets of scores, gain in points, elapsed worker milliseconds, and proposal count. The UI computes the current score from the same objective, terminates canceled or obsolete workers, and automatically opens a side-by-side comparison for review before committing the proposal. A failed photo analysis leaves manual editing available, with a retry action to enable scoring. Unaccepted proposals and undo history are session state.
 
 ## Phase 5A behavior
 
@@ -266,7 +266,13 @@ The study compares the shipped annealer against original order, seeded random or
 
 Annealing hit all 720 six-photo exact optima, with mixed results against greedy on larger grids. Dynamic increased typical neighbor distance, although licensed layouts stayed below its fixed target on average. Match scores decreased with stronger edits in the tested directions. Spatial rearrangement exposed the effect of raster-dependent palette sampling, and the smallest weight changes only changed the top candidate in near ties. All 210 fingerprint invariance checks passed. These observations characterize the measured objectives, fixtures, and browser.
 
-See the [evaluation report and reproduction commands](docs/evaluation/README.md#reproduce). From the repository root, serve the production export and run `scripts/evaluation/run.mjs` and `scripts/evaluation/interactions.mjs` with the documented Chromium setup. Then regenerate the summaries and figures with `scripts/evaluation/summarize.py`.
+See the [evaluation report and reproduction commands](docs/evaluation/README.md#reproduce). From the Phase 5C revision, serve the production export and run `scripts/evaluation/run.mjs` and `scripts/evaluation/interactions.mjs` with the documented Chromium setup. Then regenerate the summaries and figures with `scripts/evaluation/summarize.py`.
+
+## Phase 5D evidence-based refinement and feature freeze
+
+Studio uses the best of independent greedy and annealing searches. Dynamic derives its neighbor target from the collection. The analysis worker canonicalizes the sampled color distribution, with cache version 2 regenerated from stored originals. Color Map keeps its fixed-scale default and can zoom to the visible colors. Collection surfaces the sample studies above the contact sheet.
+
+The [refinement report](docs/evaluation/refinement/README.md) records controlled comparisons, unsuccessful trials, verification, and contact sheets for subjective review. Phase 5C results remain in their original directory.
 
 ## Risks and decisions to review
 

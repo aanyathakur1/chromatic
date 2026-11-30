@@ -14,10 +14,11 @@ async function navigation(page, name) {
 }
 
 async function sample(page, name, replacing = false) {
-  await page.getByText("Sample collections", { exact: true }).evaluate((summary) => {
-    summary.parentElement.open = true;
-  });
-  await page.getByRole("button", { name, exact: true }).click();
+  const study = page.getByText("Sample collections", { exact: true });
+  const select = page.getByRole("button", { name, exact: true });
+  await study.waitFor();
+  if (!await select.isVisible()) await study.click();
+  await select.click();
   if (replacing) await page.getByRole("button", { name: "Replace with sample" }).click();
   await page.getByText("6 of 6 photographs analyzed.").waitFor();
 }
@@ -117,6 +118,10 @@ test("sample photos drive the fingerprint, interactive map and deterministic exp
     const detail = map.getByRole("status");
     const dots = map.locator(".scatter-control");
     const count = await dots.count();
+    const fixedPoint = await dots.first().locator(".scatter-point").getAttribute("cx");
+    await map.getByRole("button", { name: "Zoom to colors" }).click();
+    await map.getByText(/Zoomed to collection colors/).waitFor();
+    assert.notEqual(await dots.first().locator(".scatter-point").getAttribute("cx"), fixedPoint);
     assert.ok(count >= 6);
     await dots.first().focus();
     assert.match(await detail.innerText(), /#[\da-f]{6}[\s\S]+collection weight/i);
@@ -131,6 +136,9 @@ test("sample photos drive the fingerprint, interactive map and deterministic exp
     assert.equal(await sourceButton.getAttribute("aria-pressed"), "true");
     assert.equal(await sourceButton.evaluate(el => el === document.activeElement), true);
     assert.ok(await dots.count() < count);
+    await map.getByText(/Zoomed to photograph/).waitFor();
+    await map.getByRole("button", { name: "Fixed scale" }).click();
+    await map.getByText(/Fixed scale · 240/).waitFor();
     assert.match(await detail.innerText(), /collection weight/);
     await map.getByText("Color Map technical details", { exact: true }).click();
     assert.match(await map.locator("details").innerText(), /a\* -?[\d.]+ · b\* -?[\d.]+/);
@@ -192,8 +200,9 @@ test("sample replacement preserves photo sets on cancel or load failure and prof
     await photoNames.nth(5).waitFor({ state: "attached" });
     const originalNames = await photoNames.allTextContents();
     assert.equal(originalNames.length, 6);
-    await page.getByText("Sample collections", { exact: true }).click();
-    await page.getByRole("button", { name: "Blue Hour" }).click();
+    const blueHour = page.getByRole("button", { name: "Blue Hour" });
+    if (!await blueHour.isVisible()) await page.getByText("Sample collections", { exact: true }).click();
+    await blueHour.click();
     const confirm = page.getByRole("group", { name: "Confirm sample replacement" });
     await confirm.getByRole("button", { name: "Cancel" }).click();
     assert.deepEqual(await sheet.locator(".photo-name").allTextContents(), originalNames);

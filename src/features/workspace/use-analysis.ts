@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
 import type { AnalysisRequest, AnalysisResponse } from "@/workers/protocol";
+import { sampleOriginal } from "@/browser/photo-preview";
 import type { Photo } from "./use-collection";
 
-export function useAnalysis(pending: Photo | undefined, save: (result: AnalysisResponse) => void) {
+export function useAnalysis(pending: Photo | undefined, save: (result: AnalysisResponse, pixels?: Photo["pixels"]) => void) {
   const workerRef = useRef<Worker | null>(null);
 
   useEffect(() => () => {
@@ -23,10 +24,12 @@ export function useAnalysis(pending: Photo | undefined, save: (result: AnalysisR
 
     const { id } = pending;
     let finished = false;
+    let disposed = false;
+    let refreshed: Photo["pixels"] | undefined;
     function onResult(event: MessageEvent<AnalysisResponse>) {
-      if (event.data.id !== id) return;
+      if (finished || event.data.id !== id) return;
       finished = true;
-      save(event.data);
+      save(event.data, refreshed);
     }
     function onError() {
       finished = true;
@@ -37,15 +40,29 @@ export function useAnalysis(pending: Photo | undefined, save: (result: AnalysisR
     worker.addEventListener("message", onResult);
     worker.addEventListener("error", onError);
     worker.addEventListener("messageerror", onError);
-    try {
-      // Keep the source sample in memory for retry. Transfer ownership of the copy.
-      const pixels = pending.pixels.slice();
-      const request: AnalysisRequest = { id, pixels };
-      worker.postMessage(request, [pixels.buffer]);
-    } catch {
-      onError();
+    async function analyze(photo: Photo) {
+      try {
+        if (photo.resample) refreshed = await sampleOriginal(photo.file);
+      } catch {
+        if (!disposed && !finished) {
+          finished = true;
+          save({ id, error: "The stored original could not be sampled. Try again." });
+        }
+        return;
+      }
+      if (disposed || finished) return;
+      try {
+        // Keep the source sample in memory for retry. Transfer only the copy.
+        const pixels = (refreshed ?? photo.pixels).slice();
+        const request: AnalysisRequest = { id, pixels };
+        worker.postMessage(request, [pixels.buffer]);
+      } catch {
+        onError();
+      }
     }
+    void analyze(pending);
     return () => {
+      disposed = true;
       worker.removeEventListener("message", onResult);
       worker.removeEventListener("error", onError);
       worker.removeEventListener("messageerror", onError);

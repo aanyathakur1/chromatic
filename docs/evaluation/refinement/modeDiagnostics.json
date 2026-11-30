@@ -1,0 +1,86 @@
+[
+  {
+    "collection": "Afterglow",
+    "mode": "highContrast",
+    "meanNeighborDistance": 0.45943167127991785,
+    "balance": 99.55296338078206,
+    "clustering": 100
+  },
+  {
+    "collection": "Afterglow",
+    "mode": "fixedDynamic",
+    "meanNeighborDistance": 0.4631833105956828,
+    "balance": 99.05517489836672,
+    "clustering": 99.99704682446658
+  },
+  {
+    "collection": "Afterglow",
+    "mode": "cohesive",
+    "meanNeighborDistance": 0.32569181842215583,
+    "balance": 97.72410078915992,
+    "clustering": 99.99704682446658
+  },
+  {
+    "collection": "Afterglow",
+    "mode": "balanced",
+    "meanNeighborDistance": 0.4099722249799488,
+    "balance": 99.3153959282934,
+    "clustering": 99.99704682446658
+  },
+  {
+    "collection": "Blue Hour",
+    "mode": "fixedDynamic",
+    "meanNeighborDistance": 0.30454551171458955,
+    "balance": 99.73563665164193,
+    "clustering": 99.21612060633136
+  },
+  {
+    "collection": "Blue Hour",
+    "mode": "highContrast",
+    "meanNeighborDistance": 0.30454551171458955,
+    "balance": 99.73563665164193,
+    "clustering": 99.21612060633136
+  },
+  {
+    "collection": "Blue Hour",
+    "mode": "cohesive",
+    "meanNeighborDistance": 0.22949664789117924,
+    "balance": 99.13858763198553,
+    "clustering": 98.52604094348432
+  },
+  {
+    "collection": "Blue Hour",
+    "mode": "balanced",
+    "meanNeighborDistance": 0.30454551171458955,
+    "balance": 99.73563665164193,
+    "clustering": 99.21612060633136
+  },
+  {
+    "collection": "Chroma",
+    "mode": "fixedDynamic",
+    "meanNeighborDistance": 0.46460266429534397,
+    "balance": 99.61019899451028,
+    "clustering": 99.96534560192973
+  },
+  {
+    "collection": "Chroma",
+    "mode": "highContrast",
+    "meanNeighborDistance": 0.4456285198793192,
+    "balance": 99.11040373851304,
+    "clustering": 100
+  },
+  {
+    "collection": "Chroma",
+    "mode": "cohesive",
+    "meanNeighborDistance": 0.3278053557502692,
+    "balance": 98.13510785486909,
+    "clustering": 99.96534560192973
+  },
+  {
+    "collection": "Chroma",
+    "mode": "balanced",
+    "meanNeighborDistance": 0.4345018111506252,
+    "balance": 99.3566829429912,
+    "clustering": 100
+  }
+]

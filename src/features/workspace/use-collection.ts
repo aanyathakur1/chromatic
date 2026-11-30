@@ -16,6 +16,7 @@ export type Photo = {
   height: number;
   pixels: Uint8ClampedArray<ArrayBuffer>;
   result?: AnalysisResponse;
+  resample?: boolean;
 };
 
 function makePhoto(decoded: DecodedPhoto): Photo {
@@ -126,9 +127,9 @@ export function useCollection(limit = MAX_PHOTOS, limitLabel = "Collection") {
     setErrors([]);
   }, [updatePhotos]);
 
-  const saveAnalysis = useCallback((result: AnalysisResponse) => {
+  const saveAnalysis = useCallback((result: AnalysisResponse, pixels?: Photo["pixels"]) => {
     if (!photosRef.current.some(({ id }) => id === result.id)) return;
-    updatePhotos(photosRef.current.map((photo) => photo.id === result.id ? { ...photo, result } : photo));
+    updatePhotos(photosRef.current.map((photo) => photo.id === result.id ? { ...photo, result, pixels: pixels ?? photo.pixels, resample: !pixels && photo.resample } : photo));
   }, [updatePhotos]);
 
   const retryAnalysis = useCallback((id?: string) => {

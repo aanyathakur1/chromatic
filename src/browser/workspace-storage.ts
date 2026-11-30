@@ -7,7 +7,8 @@ import type { Photo } from "@/features/workspace/use-collection";
 // Bump the database version for store/record migrations. Bump the cache version
 // whenever a saved analysis no longer matches the worker's result or algorithm.
 const SCHEMA_VERSION = 2;
-const ANALYSIS_VERSION = 1;
+const ANALYSIS_VERSION = 2;
+const PENDING_ANALYSIS_VERSION = 0;
 
 export type WorkspacePreferences = {
   weights: ComponentValues;
@@ -23,7 +24,7 @@ export type WorkspacePreferences = {
   section: string;
 };
 
-type StoredPhoto = Omit<Photo, "url"> & { analysisVersion: number };
+type StoredPhoto = Omit<Photo, "url" | "resample"> & { analysisVersion: number };
 type Manifest = {
   revision: number;
   references: string[];
@@ -85,9 +86,11 @@ export async function openWorkspaceStorage() {
         const record = byId.get(id);
         if (!record) return [];
         const { analysisVersion, result, ...photo } = record;
-        const restored = { ...photo, result: analysisVersion === ANALYSIS_VERSION ? result : undefined,
+        const restored = { ...photo,
+          resample: analysisVersion !== ANALYSIS_VERSION,
+          result: analysisVersion === ANALYSIS_VERSION ? result : undefined,
           url: URL.createObjectURL(photo.preview) };
-        if (analysisVersion === ANALYSIS_VERSION) saved.set(id, restored);
+        saved.set(id, restored);
         return [restored];
       });
     }
@@ -132,7 +135,8 @@ export async function openWorkspaceStorage() {
       for (const [id, photo] of next) {
         if (saved.get(id) === photo) continue;
         const { file, preview, width, height, pixels, result } = photo;
-        const record: StoredPhoto = { id, file, preview, width, height, pixels, result, analysisVersion: ANALYSIS_VERSION };
+        const record: StoredPhoto = { id, file, preview, width, height, pixels, result,
+          analysisVersion: photo.resample ? PENDING_ANALYSIS_VERSION : ANALYSIS_VERSION };
         photoStore.put(record);
       }
       workspaceStore.put(nextManifest, "current");
