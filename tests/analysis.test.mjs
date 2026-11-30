@@ -125,3 +125,15 @@ test("collection keeps each photo's within-image palette proportions", () => {
   assert.deepEqual(palette.map(({ hex, proportion }) => [hex, proportion]),
     [["#FFFFFF", 0.5], ["#FF0000", 0.375], ["#0000FF", 0.125]]);
 });
+
+test("the same alpha-weighted post-resize distribution gives exactly the same analysis in any pixel order", () => {
+  const pixels = new Uint8ClampedArray(4096 * 4);
+  for (let i = 0; i < 4096; i++) pixels.set([i % 256, i >> 8, i * 23 % 256, i % 255 + 1], i * 4);
+  const permuted = new Uint8ClampedArray(pixels.length);
+  // Multiplication by an odd number permutes the 4,096 pixel positions.
+  for (let i = 0; i < 4096; i++) permuted.set(pixels.subarray(i * 4, i * 4 + 4), (i * 311 % 4096) * 4);
+  const original = analyzePixels(pixels);
+  assert.deepEqual(analyzePixels(permuted), original);
+  permuted.fill(255);
+  assert.notDeepEqual(analyzePixels(permuted), original);
+});

@@ -19,7 +19,7 @@ test("fixed seeds repeat, lock positions and retain every photograph in an incom
   const request = { analyses: fixture, lockedSlots: [0, 4, 7], mode: "balanced", seed: 147 };
   const first = optimizeComposition(request);
   assert.deepEqual(stable(first), stable(optimizeComposition(request)));
-  assert.equal(first.iterations, 5000);
+  assert.ok(first.iterations > 5000);
   for (const slot of request.lockedSlots) assert.equal(first.order[slot], slot);
   assert.deepEqual([...first.order].sort((a, b) => a - b), fixture.map((_, i) => i));
   const evaluate = createCompositionObjective(fixture);
@@ -59,7 +59,7 @@ test("spatial terms and modes distinguish grouped rows from a checkerboard", () 
   assert.notEqual(contrast.components.transitions, evaluate(identity, "balanced").components.transitions);
 });
 
-test("annealing matches the exhaustive best score for a small synthetic collection", () => {
+test("hybrid search matches the exhaustive best score for a small synthetic collection", () => {
   const evaluate = createCompositionObjective(alternating);
   function permutations(values) {
     return values.length === 0 ? [[]] : values.flatMap((value) =>
@@ -70,6 +70,17 @@ test("annealing matches the exhaustive best score for a small synthetic collecti
     const result = optimizeComposition({ analyses: alternating, mode, lockedSlots: [], seed: 42 });
     assert.equal(result.after.score, optimum);
   }
+});
+
+test("Dynamic derives a bounded target from the collection without changing other modes", () => {
+  const analyses = [dark, solid(20, 22, 31)];
+  const order = [0, 1];
+  const revised = createCompositionObjective(analyses);
+  const fixed = createCompositionObjective(analyses, .75);
+  assert.equal(revised(order, "highContrast").components.transitions, 100);
+  assert.ok(revised(order, "highContrast").score > fixed(order, "highContrast").score);
+  assert.deepEqual(revised(order, "balanced"), fixed(order, "balanced"));
+  assert.deepEqual(revised(order, "cohesive"), fixed(order, "cohesive"));
 });
 
 test("returned score is never below the initial score across modes and seeds", () => {

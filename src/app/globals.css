@@ -155,11 +155,12 @@ button:disabled { cursor: default; opacity: .48; }
 .metric-tick { border-left: 1px solid var(--color-ink); height: .55rem; opacity: .65; }
 .metric-neutral { left: 50%; border-left: 1px dashed var(--muted-ink); height: .8rem; }
 .metric-axis .metric-mean { bottom: -.2rem; width: .43rem; aspect-ratio: 1; background: var(--color-cobalt); transform: translateX(-50%) rotate(45deg); }
+.scatter-scale { margin-top: .35rem; color: var(--muted-ink); font-size: .69rem; letter-spacing: 0; }
 .scatter-sheet svg { display: block; width: 100%; max-width: 26rem; margin-inline: auto; overflow: visible; }
 .scatter-sheet svg text { font: 10px var(--font-mono); fill: var(--muted-ink); }
 .scatter-frame { fill: #e5e5dd; stroke: var(--line); }
-.scatter-grid path { fill: none; stroke: var(--line); stroke-width: .55; }
-.scatter-origin path { stroke: var(--muted-ink); stroke-width: .85; }
+.scatter-grid { fill: none; stroke: var(--line); stroke-width: .55; }
+.scatter-origin { stroke: var(--muted-ink); stroke-width: .85; }
 .scatter-point { stroke: var(--color-ink); stroke-width: .6; fill-opacity: .8; }
 .analysis-photos, .analysis-methods { margin-top: 1rem; }
 .analysis-photos .palette-strip { margin-top: .25rem; outline: 1px solid var(--line); outline-offset: -1px; }
@@ -249,6 +250,7 @@ summary { cursor: pointer; }
 .analysis-status { margin-block: .35rem .7rem; }
 .analysis-overview { display: grid; align-content: start; gap: .75rem; }
 .analysis-figures figure { min-width: 0; }
+.scatter-scale { margin-top: .35rem; color: var(--muted-ink); font-size: .69rem; letter-spacing: 0; }
 .scatter-sheet svg { max-width: 29rem; }
 .scatter-sheet svg text { font-size: 12px; }
 .metric-heading .mono, .metric-extents { font-size: .75rem; }
@@ -508,6 +510,7 @@ summary { cursor: pointer; }
 .scatter-photos button[aria-pressed="true"] { outline: 2px solid var(--color-cobalt); outline-offset: 1px; }
 .scatter-photos img { width: 48px; height: 44px; object-fit: cover; }
 .scatter-photos span { position: absolute; inset: auto 0 0 auto; padding: 0 .25rem; background: var(--color-ink); color: var(--color-paper); font: .7rem var(--font-mono); }
+.scatter-scale { margin-top: .35rem; color: var(--muted-ink); font-size: .69rem; letter-spacing: 0; }
 .scatter-sheet svg { margin-block: .5rem; }
 .scatter-sheet svg text { font-size: 10px; }
 .scatter-ring { fill: none; stroke: var(--color-cobalt); stroke-width: 2; pointer-events: none; }

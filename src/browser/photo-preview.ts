@@ -9,7 +9,28 @@ function sizeCanvas(canvas: HTMLCanvasElement, width: number, height: number, ed
   canvas.height = Math.max(1, Math.round(height * scale));
 }
 
-export async function decodePreview(file: File) {
+export function decodePreview(file: File) {
+  return decodePhoto(file, (canvas, context, image, width, height, pixels) => {
+    // Resizing resets the context before drawing the independently sized preview.
+    sizeCanvas(canvas, width, height, PREVIEW_EDGE);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return new Promise<{ preview: Blob; width: number; height: number; pixels: typeof pixels }>((resolve, reject) => {
+      canvas.toBlob((preview) => {
+        if (preview) resolve({ preview, width, height, pixels });
+        else reject(new Error("A preview could not be created."));
+      }, "image/webp", 0.85);
+    });
+  });
+}
+
+export function sampleOriginal(file: File) {
+  return decodePhoto(file, (_canvas, _context, _image, _width, _height, pixels) => pixels);
+}
+
+async function decodePhoto<T>(file: File, finish: (
+  canvas: HTMLCanvasElement, context: CanvasRenderingContext2D, image: HTMLImageElement,
+  width: number, height: number, pixels: Uint8ClampedArray<ArrayBuffer>,
+) => T | Promise<T>): Promise<T> {
   const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   if (!isSupportedImageHeader(header)) throw new Error("This file does not contain a JPEG, PNG, or WebP image.");
 
@@ -35,16 +56,7 @@ export async function decodePreview(file: File) {
       if (!context) throw new Error("A preview could not be created.");
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       const pixels = context.getImageData(0, 0, canvas.width, canvas.height, { colorSpace: "srgb" }).data;
-      // Resizing resets the context before drawing the independently sized preview.
-      sizeCanvas(canvas, width, height, PREVIEW_EDGE);
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const preview = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((blob) => {
-          if (blob) resolve(blob);
-          else reject(new Error("A preview could not be created."));
-        }, "image/webp", 0.85);
-      });
-      return { preview, width, height, pixels };
+      return await finish(canvas, context, image, width, height, pixels);
     } finally {
       canvas.width = 0;
       canvas.height = 0;

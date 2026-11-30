@@ -73,6 +73,7 @@ export function ComposeWorkspace({ photos, collectionName, history, setHistory, 
   const panel = useRef<HTMLElement>(null);
   const gridsRef = useRef<HTMLDivElement>(null);
   const gridStart = useRef<HTMLButtonElement>(null);
+  const workerRef = useRef<Worker | null>(null);
   const optimizeButton = useRef<HTMLButtonElement>(null);
   const undoButton = useRef<HTMLButtonElement>(null);
   const [notice, setNotice] = useState("");
@@ -99,12 +100,33 @@ export function ComposeWorkspace({ photos, collectionName, history, setHistory, 
   const locked = new Set(input.lockedSlots);
   const analysisFailed = photos.some(({ result }) => result && "error" in result);
 
+  const canOptimize = Boolean(current) && order.length - locks.length >= 2;
+  useEffect(() => {
+    if (!canOptimize) return;
+    try {
+      const worker = new Worker(new URL("../../workers/composition.worker.ts", import.meta.url));
+      workerRef.current = worker;
+      worker.addEventListener("error", () => {
+        worker.terminate();
+        if (workerRef.current === worker) workerRef.current = null;
+      }, { once: true });
+    } catch {
+      // The click handler can retry startup and report the error.
+    }
+    return () => {
+      workerRef.current?.terminate();
+      workerRef.current = null;
+    };
+  }, [canOptimize]);
+
   useEffect(() => {
     if (!running) return;
     let worker: Worker | undefined;
     let active = true;
+    let finished = false;
     const finish = (message: CompositionResponse) => {
       if (!active) return;
+      finished = true;
       if ("result" in message) {
         setComparison({ input, result: message.result });
         setProposalView("Compare");
@@ -114,19 +136,32 @@ export function ComposeWorkspace({ photos, collectionName, history, setHistory, 
         setNotice(message.error);
       }
       setJob(null);
+    };
+    const stopWorker = () => {
       worker?.terminate();
+      if (workerRef.current === worker) workerRef.current = null;
     };
     try {
-      worker = new Worker(new URL("../../workers/composition.worker.ts", import.meta.url));
+      worker = workerRef.current ?? new Worker(new URL("../../workers/composition.worker.ts", import.meta.url));
+      workerRef.current = worker;
       worker.onmessage = ({ data }: MessageEvent<CompositionResponse>) => finish(data);
-      worker.onerror = () => finish({ error: "The optimization worker could not run. Try again." });
+      worker.onerror = worker.onmessageerror = () => {
+        stopWorker();
+        finish({ error: "The optimization worker could not run. Try again." });
+      };
       worker.postMessage(input);
     } catch {
+      stopWorker();
       queueMicrotask(() => finish({ error: "The optimization worker could not start. Try again." }));
     }
     return () => {
       active = false;
-      worker?.terminate();
+      if (!finished) stopWorker();
+      if (worker) {
+        worker.onmessage = null;
+        worker.onerror = null;
+        worker.onmessageerror = null;
+      }
     };
   }, [input, running]);
 
@@ -333,7 +368,7 @@ export function ComposeWorkspace({ photos, collectionName, history, setHistory, 
             }}>Reject arrangement</button>
           </div> : <div className="compose-actions">
             <button ref={optimizeButton} className="action action-primary" type="button"
-              disabled={running || !current || order.length - locks.length < 2} onClick={() => {
+              disabled={running || !canOptimize} onClick={() => {
                 setSelection(null); setNotice(""); setJob(input);
               }}>Optimize arrangement</button>
             {running && <button className="action action-secondary" type="button" onClick={() => {
@@ -364,7 +399,8 @@ export function ComposeWorkspace({ photos, collectionName, history, setHistory, 
               <dd>{componentHelp[key]}</dd>
             </div>)}</dl>
             <p>Visual DNA combines Lab palette distances with brightness, saturation, light–dark contrast, and mean Lab b* (warmth). The grid uses occupied slots only. Balance compares each row and column’s average features with the sheet average.</p>
-            <p>A seeded worker tests up to 5,000 unlocked swaps. Its temperature falls geometrically from 0.02 to 0.0002. The best layout seen, including the starting layout, is offered for review. This heuristic measures the selected preferences for the sheet.</p>
+            <p>Dynamic aims for strong color and tone differences based on the collection’s pairwise distances. It uses the 90th percentile, capped at 0.75, and penalizes differences on either side of that target.</p>
+            <p>The worker tries best-improvement swaps and a separate seeded annealing search from the current layout. It offers whichever layout scores highest, including the starting layout. The score measures how each arrangement fits the selected mode.</p>
           </details>
         </aside>
       </div>

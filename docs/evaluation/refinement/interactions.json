@@ -1,0 +1,1503 @@
+{
+  "before": [
+    {
+      "trial": 0,
+      "warmup": true,
+      "size": 6,
+      "upload": 1455,
+      "analysis": 1043,
+      "candidateUploadAnalysis": 1027,
+      "decodeMedian": 65,
+      "analysisRoundTripMedian": 31,
+      "proposal": {
+        "start": 5835.79999999993,
+        "dispatch": 1.3000000000465661,
+        "workerAgeAtDispatch": 0,
+        "postMessage": 0.09999999997671694,
+        "workerResult": 69.30000000004657,
+        "workerRuntime": 41.5,
+        "commit": 91.30000000004657,
+        "previewImages": 12,
+        "completeImages": 12,
+        "explicitDecodes": 0,
+        "secondFrame": 98.10000000009313
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        30,
+        31,
+        26,
+        36
+      ],
+      "weightsMedian": 16,
+      "move": 14,
+      "optimization": 155,
+      "optimizer": "5,000 swaps tried · 42 ms in worker",
+      "composeRoundTrip": 68,
+      "importingWrites": 25,
+      "importingWriteMedian": 14,
+      "interactionWrites": 14,
+      "interactionWriteMedian": 2,
+      "restore": 399,
+      "restoreStorage": [
+        [
+          "readonly",
+          95
+        ]
+      ],
+      "importingLongTasks": [
+        164,
+        118,
+        104,
+        111,
+        54,
+        53,
+        61,
+        60,
+        54
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 0,
+      "warmup": true,
+      "size": 24,
+      "upload": 3828,
+      "analysis": 3845,
+      "candidateUploadAnalysis": 7904,
+      "decodeMedian": 66,
+      "analysisRoundTripMedian": 54,
+      "proposal": {
+        "start": 20247.20000000007,
+        "dispatch": 3.5,
+        "workerAgeAtDispatch": 0.09999999997671694,
+        "postMessage": 0.40000000002328306,
+        "workerResult": 402.29999999993015,
+        "workerRuntime": 294.39999999990687,
+        "commit": 444.5999999999767,
+        "previewImages": 48,
+        "completeImages": 48,
+        "explicitDecodes": 0,
+        "secondFrame": 502.5999999999767
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        32,
+        146,
+        94,
+        96
+      ],
+      "weightsMedian": 22,
+      "move": 35,
+      "optimization": 698,
+      "optimizer": "5,000 swaps tried · 294 ms in worker",
+      "composeRoundTrip": 399,
+      "importingWrites": 89,
+      "importingWriteMedian": 27,
+      "interactionWrites": 13,
+      "interactionWriteMedian": 14,
+      "restore": 799,
+      "restoreStorage": [
+        [
+          "readonly",
+          264
+        ]
+      ],
+      "importingLongTasks": [
+        282,
+        59,
+        54,
+        57,
+        51,
+        70,
+        82,
+        85,
+        55,
+        62,
+        184,
+        84,
+        69,
+        97,
+        54,
+        72,
+        182,
+        73,
+        57,
+        59,
+        105,
+        57,
+        90,
+        68,
+        99,
+        50,
+        61,
+        57,
+        88,
+        156,
+        53,
+        72,
+        55,
+        82,
+        85,
+        100,
+        161,
+        567,
+        83,
+        90,
+        182,
+        212,
+        230,
+        60,
+        92,
+        99,
+        91,
+        152,
+        122,
+        93,
+        50,
+        90,
+        77,
+        69,
+        75,
+        73,
+        51,
+        52,
+        82
+      ],
+      "interactionLongTasks": [
+        60,
+        50,
+        50
+      ]
+    },
+    {
+      "trial": 1,
+      "warmup": false,
+      "size": 6,
+      "upload": 884,
+      "analysis": 564,
+      "candidateUploadAnalysis": 820,
+      "decodeMedian": 35,
+      "analysisRoundTripMedian": 18,
+      "proposal": {
+        "start": 4185.400000000023,
+        "dispatch": 0.9000000000232831,
+        "workerAgeAtDispatch": 0,
+        "postMessage": 0.09999999997671694,
+        "workerResult": 44.199999999953434,
+        "workerRuntime": 28.899999999906868,
+        "commit": 64.19999999995343,
+        "previewImages": 12,
+        "completeImages": 12,
+        "explicitDecodes": 0,
+        "secondFrame": 94.59999999997672
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        29,
+        30,
+        32,
+        31
+      ],
+      "weightsMedian": 17,
+      "move": 30,
+      "optimization": 111,
+      "optimizer": "5,000 swaps tried · 29 ms in worker",
+      "composeRoundTrip": 43,
+      "importingWrites": 25,
+      "importingWriteMedian": 11,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 2,
+      "restore": 195,
+      "restoreStorage": [
+        [
+          "readonly",
+          48
+        ]
+      ],
+      "importingLongTasks": [
+        53,
+        201,
+        95,
+        79
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 1,
+      "warmup": false,
+      "size": 24,
+      "upload": 3228,
+      "analysis": 1535,
+      "candidateUploadAnalysis": 2744,
+      "decodeMedian": 32,
+      "analysisRoundTripMedian": 12,
+      "proposal": {
+        "start": 10380.400000000023,
+        "dispatch": 1.2999999999301508,
+        "workerAgeAtDispatch": 0,
+        "postMessage": 0.30000000004656613,
+        "workerResult": 92.09999999997672,
+        "workerRuntime": 70.09999999997672,
+        "commit": 118.5,
+        "previewImages": 48,
+        "completeImages": 48,
+        "explicitDecodes": 0,
+        "secondFrame": 137.5
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        34,
+        32,
+        24,
+        43
+      ],
+      "weightsMedian": 16,
+      "move": 20,
+      "optimization": 195,
+      "optimizer": "5,000 swaps tried · 70 ms in worker",
+      "composeRoundTrip": 91,
+      "importingWrites": 87,
+      "importingWriteMedian": 9,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 2,
+      "restore": 317,
+      "restoreStorage": [
+        [
+          "readonly",
+          86
+        ]
+      ],
+      "importingLongTasks": [
+        160,
+        53,
+        154,
+        112,
+        79,
+        76,
+        59,
+        51,
+        190
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 2,
+      "warmup": false,
+      "size": 6,
+      "upload": 886,
+      "analysis": 329,
+      "candidateUploadAnalysis": 849,
+      "decodeMedian": 36,
+      "analysisRoundTripMedian": 15,
+      "proposal": {
+        "start": 3662.8000000000466,
+        "dispatch": 1.6999999999534339,
+        "workerAgeAtDispatch": 0,
+        "postMessage": 0.09999999997671694,
+        "workerResult": 55.5,
+        "workerRuntime": 28.899999999906868,
+        "commit": 75.5,
+        "previewImages": 12,
+        "completeImages": 12,
+        "explicitDecodes": 0,
+        "secondFrame": 92.59999999997672
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        28,
+        32,
+        32,
+        31
+      ],
+      "weightsMedian": 17,
+      "move": 29,
+      "optimization": 156,
+      "optimizer": "5,000 swaps tried · 29 ms in worker",
+      "composeRoundTrip": 54,
+      "importingWrites": 25,
+      "importingWriteMedian": 10,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 2,
+      "restore": 200,
+      "restoreStorage": [
+        [
+          "readonly",
+          39
+        ]
+      ],
+      "importingLongTasks": [
+        62,
+        65,
+        112,
+        106
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 2,
+      "warmup": false,
+      "size": 24,
+      "upload": 3205,
+      "analysis": 1511,
+      "candidateUploadAnalysis": 2776,
+      "decodeMedian": 33,
+      "analysisRoundTripMedian": 14,
+      "proposal": {
+        "start": 10734,
+        "dispatch": 1.3000000000465661,
+        "workerAgeAtDispatch": 0.30000000004656613,
+        "postMessage": 0.19999999995343387,
+        "workerResult": 91.80000000004657,
+        "workerRuntime": 69.40000000002328,
+        "commit": 113.40000000002328,
+        "previewImages": 48,
+        "completeImages": 48,
+        "explicitDecodes": 0,
+        "secondFrame": 133.60000000009313
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        35,
+        25,
+        33,
+        45
+      ],
+      "weightsMedian": 17,
+      "move": 22,
+      "optimization": 170,
+      "optimizer": "5,000 swaps tried · 69 ms in worker",
+      "composeRoundTrip": 91,
+      "importingWrites": 90,
+      "importingWriteMedian": 9,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 3,
+      "restore": 337,
+      "restoreStorage": [
+        [
+          "readonly",
+          86
+        ]
+      ],
+      "importingLongTasks": [
+        174,
+        73,
+        94,
+        112,
+        58,
+        61,
+        161
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 3,
+      "warmup": false,
+      "size": 6,
+      "upload": 883,
+      "analysis": 952,
+      "candidateUploadAnalysis": 2246,
+      "decodeMedian": 59,
+      "analysisRoundTripMedian": 55,
+      "proposal": {
+        "start": 5733.199999999953,
+        "dispatch": 1.7000000000698492,
+        "workerAgeAtDispatch": 0,
+        "postMessage": 0.09999999997671694,
+        "workerResult": 60.5,
+        "workerRuntime": 33.10000000009313,
+        "commit": 107.60000000009313,
+        "previewImages": 12,
+        "completeImages": 12,
+        "explicitDecodes": 0,
+        "secondFrame": 133.20000000006985
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        30,
+        24,
+        35,
+        31
+      ],
+      "weightsMedian": 17,
+      "move": 21,
+      "optimization": 161,
+      "optimizer": "5,000 swaps tried · 33 ms in worker",
+      "composeRoundTrip": 59,
+      "importingWrites": 26,
+      "importingWriteMedian": 25,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 4,
+      "restore": 390,
+      "restoreStorage": [
+        [
+          "readonly",
+          96
+        ]
+      ],
+      "importingLongTasks": [
+        51,
+        58,
+        51,
+        50,
+        135,
+        100,
+        152,
+        96,
+        85
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 3,
+      "warmup": false,
+      "size": 24,
+      "upload": 5750,
+      "analysis": 2136,
+      "candidateUploadAnalysis": 3074,
+      "decodeMedian": 42,
+      "analysisRoundTripMedian": 18,
+      "proposal": {
+        "start": 15252,
+        "dispatch": 1.7999999999301508,
+        "workerAgeAtDispatch": 0.09999999997671694,
+        "postMessage": 0.40000000002328306,
+        "workerResult": 147.59999999997672,
+        "workerRuntime": 104.40000000002328,
+        "commit": 171,
+        "previewImages": 48,
+        "completeImages": 48,
+        "explicitDecodes": 0,
+        "secondFrame": 182.5
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        31,
+        28,
+        61,
+        60
+      ],
+      "weightsMedian": 17,
+      "move": 70,
+      "optimization": 304,
+      "optimizer": "5,000 swaps tried · 104 ms in worker",
+      "composeRoundTrip": 146,
+      "importingWrites": 91,
+      "importingWriteMedian": 11,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 2,
+      "restore": 321,
+      "restoreStorage": [
+        [
+          "readonly",
+          81
+        ]
+      ],
+      "importingLongTasks": [
+        264,
+        72,
+        77,
+        65,
+        149,
+        162,
+        91,
+        50,
+        133,
+        50,
+        260,
+        65,
+        90,
+        81,
+        57,
+        130,
+        159,
+        89,
+        60,
+        90,
+        60,
+        52,
+        79,
+        55,
+        78,
+        214,
+        114,
+        61,
+        68
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 4,
+      "warmup": false,
+      "size": 6,
+      "upload": 875,
+      "analysis": 989,
+      "candidateUploadAnalysis": 844,
+      "decodeMedian": 38,
+      "analysisRoundTripMedian": 23,
+      "proposal": {
+        "start": 4412.300000000047,
+        "dispatch": 0.7999999999301508,
+        "workerAgeAtDispatch": 0,
+        "postMessage": 0.10000000009313226,
+        "workerResult": 57.59999999997672,
+        "workerRuntime": 32.39999999990687,
+        "commit": 87.09999999997672,
+        "previewImages": 12,
+        "completeImages": 12,
+        "explicitDecodes": 0,
+        "secondFrame": 101.40000000002328
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        28,
+        31,
+        32,
+        31
+      ],
+      "weightsMedian": 17,
+      "move": 30,
+      "optimization": 146,
+      "optimizer": "5,000 swaps tried · 32 ms in worker",
+      "composeRoundTrip": 57,
+      "importingWrites": 26,
+      "importingWriteMedian": 8,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 2,
+      "restore": 240,
+      "restoreStorage": [
+        [
+          "readonly",
+          43
+        ]
+      ],
+      "importingLongTasks": [
+        54,
+        65,
+        65,
+        99,
+        55
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 4,
+      "warmup": false,
+      "size": 24,
+      "upload": 3215,
+      "analysis": 1593,
+      "candidateUploadAnalysis": 4884,
+      "decodeMedian": 42,
+      "analysisRoundTripMedian": 17,
+      "proposal": {
+        "start": 13520.099999999977,
+        "dispatch": 3,
+        "workerAgeAtDispatch": 0.09999999997671694,
+        "postMessage": 1.099999999976717,
+        "workerResult": 262.0999999999767,
+        "workerRuntime": 199,
+        "commit": 303.29999999993015,
+        "previewImages": 48,
+        "completeImages": 48,
+        "explicitDecodes": 0,
+        "secondFrame": 362.69999999995343
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        78,
+        177,
+        128,
+        171
+      ],
+      "weightsMedian": 19,
+      "move": 86,
+      "optimization": 466,
+      "optimizer": "5,000 swaps tried · 199 ms in worker",
+      "composeRoundTrip": 259,
+      "importingWrites": 89,
+      "importingWriteMedian": 15,
+      "interactionWrites": 13,
+      "interactionWriteMedian": 21,
+      "restore": 647,
+      "restoreStorage": [
+        [
+          "readonly",
+          207
+        ]
+      ],
+      "importingLongTasks": [
+        160,
+        61,
+        101,
+        114,
+        62,
+        58,
+        65,
+        62,
+        67,
+        189,
+        73,
+        104,
+        68,
+        64,
+        188,
+        107,
+        52,
+        60,
+        133,
+        238,
+        70,
+        130
+      ],
+      "interactionLongTasks": [
+        65,
+        75,
+        81,
+        107,
+        55
+      ]
+    },
+    {
+      "trial": 5,
+      "warmup": false,
+      "size": 6,
+      "upload": 885,
+      "analysis": 501,
+      "candidateUploadAnalysis": 836,
+      "decodeMedian": 34,
+      "analysisRoundTripMedian": 18,
+      "proposal": {
+        "start": 3797.100000000093,
+        "dispatch": 1.6000000000931323,
+        "workerAgeAtDispatch": 0.20000000018626451,
+        "postMessage": 0.09999999986030161,
+        "workerResult": 60.5,
+        "workerRuntime": 30.300000000046566,
+        "commit": 81.80000000004657,
+        "previewImages": 12,
+        "completeImages": 12,
+        "explicitDecodes": 0,
+        "secondFrame": 94.39999999990687
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        29,
+        31,
+        32,
+        31
+      ],
+      "weightsMedian": 17,
+      "move": 32,
+      "optimization": 203,
+      "optimizer": "5,000 swaps tried · 30 ms in worker",
+      "composeRoundTrip": 59,
+      "importingWrites": 25,
+      "importingWriteMedian": 10,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 3,
+      "restore": 204,
+      "restoreStorage": [
+        [
+          "readonly",
+          45
+        ]
+      ],
+      "importingLongTasks": [
+        55,
+        77,
+        55,
+        66,
+        67,
+        50
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 5,
+      "warmup": false,
+      "size": 24,
+      "upload": 3083,
+      "analysis": 1552,
+      "candidateUploadAnalysis": 3428,
+      "decodeMedian": 32,
+      "analysisRoundTripMedian": 16,
+      "proposal": {
+        "start": 10849.300000000047,
+        "dispatch": 2.7999999998137355,
+        "workerAgeAtDispatch": 0,
+        "postMessage": 0.4000000001396984,
+        "workerResult": 80,
+        "workerRuntime": 58.0999999998603,
+        "commit": 108.89999999990687,
+        "previewImages": 48,
+        "completeImages": 48,
+        "explicitDecodes": 0,
+        "secondFrame": 119.5999999998603
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        33,
+        23,
+        39,
+        43
+      ],
+      "weightsMedian": 16,
+      "move": 24,
+      "optimization": 181,
+      "optimizer": "5,000 swaps tried · 58 ms in worker",
+      "composeRoundTrip": 77,
+      "importingWrites": 94,
+      "importingWriteMedian": 13,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 2,
+      "restore": 346,
+      "restoreStorage": [
+        [
+          "readonly",
+          91
+        ]
+      ],
+      "importingLongTasks": [
+        175,
+        106,
+        237,
+        126,
+        124,
+        121,
+        85,
+        108,
+        75
+      ],
+      "interactionLongTasks": []
+    }
+  ],
+  "after": [
+    {
+      "trial": 0,
+      "warmup": true,
+      "size": 6,
+      "upload": 2888,
+      "analysis": 513,
+      "candidateUploadAnalysis": 1636,
+      "decodeMedian": 115,
+      "analysisRoundTripMedian": 11,
+      "proposal": {
+        "start": 8703.400000000023,
+        "dispatch": 1,
+        "workerAgeAtDispatch": 133.20000000006985,
+        "postMessage": 0.09999999997671694,
+        "workerResult": 65,
+        "workerRuntime": 56.199999999953434,
+        "commit": 90.5,
+        "previewImages": 12,
+        "completeImages": 12,
+        "explicitDecodes": 0,
+        "secondFrame": 97.09999999997672
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        25,
+        31,
+        38,
+        29
+      ],
+      "weightsMedian": 16,
+      "move": 27,
+      "optimization": 199,
+      "optimizer": "5,045 swaps tried · 56 ms in worker",
+      "composeRoundTrip": 64,
+      "importingWrites": 25,
+      "importingWriteMedian": 20,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 3,
+      "restore": 397,
+      "restoreStorage": [
+        [
+          "readonly",
+          86
+        ]
+      ],
+      "importingLongTasks": [
+        176,
+        100,
+        92,
+        79,
+        97,
+        106,
+        377,
+        103,
+        51,
+        73,
+        88,
+        125,
+        123,
+        116,
+        168
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 0,
+      "warmup": true,
+      "size": 24,
+      "upload": 2730,
+      "analysis": 964,
+      "candidateUploadAnalysis": 2837,
+      "decodeMedian": 32,
+      "analysisRoundTripMedian": 8,
+      "proposal": {
+        "start": 10705,
+        "dispatch": 0.8999999999068677,
+        "workerAgeAtDispatch": 103.39999999990687,
+        "postMessage": 0.40000000002328306,
+        "workerResult": 81.89999999990687,
+        "workerRuntime": 79.5,
+        "commit": 102,
+        "previewImages": 48,
+        "completeImages": 48,
+        "explicitDecodes": 0,
+        "secondFrame": 112.39999999990687
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        36,
+        32,
+        21,
+        40
+      ],
+      "weightsMedian": 17,
+      "move": 20,
+      "optimization": 189,
+      "optimizer": "11,072 swaps tried · 80 ms in worker",
+      "composeRoundTrip": 81,
+      "importingWrites": 86,
+      "importingWriteMedian": 11,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 3,
+      "restore": 330,
+      "restoreStorage": [
+        [
+          "readonly",
+          116
+        ]
+      ],
+      "importingLongTasks": [
+        318,
+        52,
+        53,
+        52,
+        177,
+        52,
+        56,
+        55,
+        52
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 1,
+      "warmup": false,
+      "size": 6,
+      "upload": 886,
+      "analysis": 303,
+      "candidateUploadAnalysis": 714,
+      "decodeMedian": 34,
+      "analysisRoundTripMedian": 9,
+      "proposal": {
+        "start": 3407.8000000000466,
+        "dispatch": 0.5999999999767169,
+        "workerAgeAtDispatch": 96.5,
+        "postMessage": 0.09999999997671694,
+        "workerResult": 35.90000000002328,
+        "workerRuntime": 26.29999999993015,
+        "commit": 62.800000000046566,
+        "previewImages": 12,
+        "completeImages": 12,
+        "explicitDecodes": 0,
+        "secondFrame": 68.19999999995343
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        29,
+        34,
+        30,
+        36
+      ],
+      "weightsMedian": 17,
+      "move": 24,
+      "optimization": 114,
+      "optimizer": "5,045 swaps tried · 26 ms in worker",
+      "composeRoundTrip": 35,
+      "importingWrites": 25,
+      "importingWriteMedian": 10,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 2,
+      "restore": 223,
+      "restoreStorage": [
+        [
+          "readonly",
+          38
+        ]
+      ],
+      "importingLongTasks": [
+        62,
+        62
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 1,
+      "warmup": false,
+      "size": 24,
+      "upload": 3183,
+      "analysis": 1039,
+      "candidateUploadAnalysis": 3065,
+      "decodeMedian": 34,
+      "analysisRoundTripMedian": 8,
+      "proposal": {
+        "start": 10336.800000000047,
+        "dispatch": 0.8000000000465661,
+        "workerAgeAtDispatch": 117.90000000002328,
+        "postMessage": 0.19999999995343387,
+        "workerResult": 74.19999999995343,
+        "workerRuntime": 72.20000000006985,
+        "commit": 93.19999999995343,
+        "previewImages": 48,
+        "completeImages": 48,
+        "explicitDecodes": 0,
+        "secondFrame": 100.19999999995343
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        34,
+        55,
+        129,
+        47
+      ],
+      "weightsMedian": 16,
+      "move": 51,
+      "optimization": 172,
+      "optimizer": "11,072 swaps tried · 72 ms in worker",
+      "composeRoundTrip": 73,
+      "importingWrites": 87,
+      "importingWriteMedian": 10,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 3,
+      "restore": 296,
+      "restoreStorage": [
+        [
+          "readonly",
+          84
+        ]
+      ],
+      "importingLongTasks": [
+        171,
+        69,
+        82,
+        102,
+        67,
+        169,
+        57,
+        73,
+        112,
+        50
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 2,
+      "warmup": false,
+      "size": 6,
+      "upload": 886,
+      "analysis": 337,
+      "candidateUploadAnalysis": 746,
+      "decodeMedian": 30,
+      "analysisRoundTripMedian": 12,
+      "proposal": {
+        "start": 3487.8000000000466,
+        "dispatch": 0.7999999999301508,
+        "workerAgeAtDispatch": 96.90000000002328,
+        "postMessage": 2.400000000023283,
+        "workerResult": 26,
+        "workerRuntime": 24,
+        "commit": 42.59999999997672,
+        "previewImages": 12,
+        "completeImages": 12,
+        "explicitDecodes": 0,
+        "secondFrame": 60.89999999990687
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        28,
+        31,
+        32,
+        35
+      ],
+      "weightsMedian": 17,
+      "move": 23,
+      "optimization": 92,
+      "optimizer": "5,045 swaps tried · 24 ms in worker",
+      "composeRoundTrip": 25,
+      "importingWrites": 25,
+      "importingWriteMedian": 10,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 2,
+      "restore": 216,
+      "restoreStorage": [
+        [
+          "readonly",
+          45
+        ]
+      ],
+      "importingLongTasks": [
+        54,
+        62,
+        64,
+        98
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 2,
+      "warmup": false,
+      "size": 24,
+      "upload": 3068,
+      "analysis": 972,
+      "candidateUploadAnalysis": 2845,
+      "decodeMedian": 34,
+      "analysisRoundTripMedian": 8,
+      "proposal": {
+        "start": 9805.29999999993,
+        "dispatch": 0.9000000000232831,
+        "workerAgeAtDispatch": 89.09999999997672,
+        "postMessage": 0.09999999997671694,
+        "workerResult": 83.5,
+        "workerRuntime": 78.90000000002328,
+        "commit": 102.30000000004657,
+        "previewImages": 48,
+        "completeImages": 48,
+        "explicitDecodes": 0,
+        "secondFrame": 112.10000000009313
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        38,
+        22,
+        33,
+        41
+      ],
+      "weightsMedian": 16,
+      "move": 27,
+      "optimization": 173,
+      "optimizer": "11,072 swaps tried · 79 ms in worker",
+      "composeRoundTrip": 83,
+      "importingWrites": 87,
+      "importingWriteMedian": 11,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 3,
+      "restore": 314,
+      "restoreStorage": [
+        [
+          "readonly",
+          110
+        ]
+      ],
+      "importingLongTasks": [
+        175,
+        93,
+        114,
+        125,
+        57,
+        52,
+        165,
+        94,
+        61,
+        82,
+        79
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 3,
+      "warmup": false,
+      "size": 6,
+      "upload": 912,
+      "analysis": 337,
+      "candidateUploadAnalysis": 808,
+      "decodeMedian": 31,
+      "analysisRoundTripMedian": 8,
+      "proposal": {
+        "start": 3512.70000000007,
+        "dispatch": 0.7999999999301508,
+        "workerAgeAtDispatch": 94.79999999993015,
+        "postMessage": 0.2000000000698492,
+        "workerResult": 22.599999999976717,
+        "workerRuntime": 20.400000000023283,
+        "commit": 41.699999999953434,
+        "previewImages": 12,
+        "completeImages": 12,
+        "explicitDecodes": 0,
+        "secondFrame": 46.39999999990687
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        32,
+        32,
+        30,
+        41
+      ],
+      "weightsMedian": 17,
+      "move": 19,
+      "optimization": 92,
+      "optimizer": "5,045 swaps tried · 20 ms in worker",
+      "composeRoundTrip": 22,
+      "importingWrites": 25,
+      "importingWriteMedian": 10,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 2,
+      "restore": 218,
+      "restoreStorage": [
+        [
+          "readonly",
+          39
+        ]
+      ],
+      "importingLongTasks": [
+        62,
+        52,
+        115
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 3,
+      "warmup": false,
+      "size": 24,
+      "upload": 2604,
+      "analysis": 962,
+      "candidateUploadAnalysis": 7310,
+      "decodeMedian": 41,
+      "analysisRoundTripMedian": 8,
+      "proposal": {
+        "start": 14024.5,
+        "dispatch": 1.5,
+        "workerAgeAtDispatch": 188.10000000009313,
+        "postMessage": 0.19999999995343387,
+        "workerResult": 112.39999999990687,
+        "workerRuntime": 107.80000000004657,
+        "commit": 143.89999999990687,
+        "previewImages": 48,
+        "completeImages": 48,
+        "explicitDecodes": 0,
+        "secondFrame": 243.5
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        38,
+        44,
+        59,
+        54
+      ],
+      "weightsMedian": 18,
+      "move": 47,
+      "optimization": 259,
+      "optimizer": "11,072 swaps tried · 108 ms in worker",
+      "composeRoundTrip": 111,
+      "importingWrites": 86,
+      "importingWriteMedian": 17,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 8,
+      "restore": 604,
+      "restoreStorage": [
+        [
+          "readonly",
+          262
+        ]
+      ],
+      "importingLongTasks": [
+        164,
+        62,
+        194,
+        58,
+        134,
+        383,
+        273,
+        233,
+        157,
+        197,
+        238,
+        146,
+        53,
+        126,
+        72,
+        66,
+        131,
+        78,
+        92,
+        61,
+        64,
+        125
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 4,
+      "warmup": false,
+      "size": 6,
+      "upload": 1477,
+      "analysis": 488,
+      "candidateUploadAnalysis": 1260,
+      "decodeMedian": 53,
+      "analysisRoundTripMedian": 18,
+      "proposal": {
+        "start": 5603.100000000093,
+        "dispatch": 1.6999999999534339,
+        "workerAgeAtDispatch": 168.59999999997672,
+        "postMessage": 0.19999999995343387,
+        "workerResult": 84.89999999990687,
+        "workerRuntime": 81.5,
+        "commit": 115.29999999993015,
+        "previewImages": 12,
+        "completeImages": 12,
+        "explicitDecodes": 0,
+        "secondFrame": 136.59999999997672
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        44,
+        19,
+        24,
+        68
+      ],
+      "weightsMedian": 17,
+      "move": 38,
+      "optimization": 238,
+      "optimizer": "5,045 swaps tried · 82 ms in worker",
+      "composeRoundTrip": 83,
+      "importingWrites": 25,
+      "importingWriteMedian": 12,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 12,
+      "restore": 475,
+      "restoreStorage": [
+        [
+          "readonly",
+          128
+        ]
+      ],
+      "importingLongTasks": [
+        72,
+        181,
+        66,
+        99,
+        77,
+        51,
+        87,
+        63,
+        52,
+        79
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 4,
+      "warmup": false,
+      "size": 24,
+      "upload": 4886,
+      "analysis": 1808,
+      "candidateUploadAnalysis": 5625,
+      "decodeMedian": 59,
+      "analysisRoundTripMedian": 17,
+      "proposal": {
+        "start": 16501.900000000023,
+        "dispatch": 1.3000000000465661,
+        "workerAgeAtDispatch": 257.5,
+        "postMessage": 1.8999999999068677,
+        "workerResult": 113.19999999995343,
+        "workerRuntime": 108.69999999995343,
+        "commit": 142.39999999990687,
+        "previewImages": 48,
+        "completeImages": 48,
+        "explicitDecodes": 0,
+        "secondFrame": 157.69999999995343
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        33,
+        41,
+        69,
+        96
+      ],
+      "weightsMedian": 17,
+      "move": 43,
+      "optimization": 290,
+      "optimizer": "11,072 swaps tried · 109 ms in worker",
+      "composeRoundTrip": 112,
+      "importingWrites": 86,
+      "importingWriteMedian": 23,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 5,
+      "restore": 617,
+      "restoreStorage": [
+        [
+          "readonly",
+          215
+        ]
+      ],
+      "importingLongTasks": [
+        418,
+        77,
+        50,
+        86,
+        90,
+        135,
+        76,
+        68,
+        70,
+        74,
+        64,
+        53,
+        57,
+        55,
+        66,
+        216,
+        97,
+        351,
+        50,
+        97,
+        74,
+        65,
+        75,
+        56,
+        78,
+        68,
+        65,
+        109,
+        78,
+        214,
+        124,
+        100,
+        77
+      ],
+      "interactionLongTasks": [
+        54
+      ]
+    },
+    {
+      "trial": 5,
+      "warmup": false,
+      "size": 6,
+      "upload": 1084,
+      "analysis": 358,
+      "candidateUploadAnalysis": 923,
+      "decodeMedian": 42,
+      "analysisRoundTripMedian": 9,
+      "proposal": {
+        "start": 5137.699999999953,
+        "dispatch": 0.8000000000465661,
+        "workerAgeAtDispatch": 96.69999999995343,
+        "postMessage": 0.10000000009313226,
+        "workerResult": 23.800000000046566,
+        "workerRuntime": 16.9000000001397,
+        "commit": 41.300000000046566,
+        "previewImages": 12,
+        "completeImages": 12,
+        "explicitDecodes": 0,
+        "secondFrame": 46.699999999953434
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        30,
+        31,
+        32,
+        40
+      ],
+      "weightsMedian": 17,
+      "move": 21,
+      "optimization": 95,
+      "optimizer": "5,045 swaps tried · 17 ms in worker",
+      "composeRoundTrip": 23,
+      "importingWrites": 25,
+      "importingWriteMedian": 11,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 3,
+      "restore": 315,
+      "restoreStorage": [
+        [
+          "readonly",
+          43
+        ]
+      ],
+      "importingLongTasks": [
+        64,
+        80,
+        55,
+        115,
+        53,
+        106
+      ],
+      "interactionLongTasks": []
+    },
+    {
+      "trial": 5,
+      "warmup": false,
+      "size": 24,
+      "upload": 3210,
+      "analysis": 1138,
+      "candidateUploadAnalysis": 2988,
+      "decodeMedian": 34,
+      "analysisRoundTripMedian": 9,
+      "proposal": {
+        "start": 10656.100000000093,
+        "dispatch": 0.8000000000465661,
+        "workerAgeAtDispatch": 103,
+        "postMessage": 0.19999999995343387,
+        "workerResult": 74.69999999995343,
+        "workerRuntime": 72.30000000004657,
+        "commit": 94.80000000004657,
+        "previewImages": 48,
+        "completeImages": 48,
+        "explicitDecodes": 0,
+        "secondFrame": 103.89999999990687
+      },
+      "proposalWrites": 0,
+      "navigation": [
+        36,
+        30,
+        32,
+        47
+      ],
+      "weightsMedian": 16,
+      "move": 21,
+      "optimization": 181,
+      "optimizer": "11,072 swaps tried · 72 ms in worker",
+      "composeRoundTrip": 74,
+      "importingWrites": 85,
+      "importingWriteMedian": 12,
+      "interactionWrites": 15,
+      "interactionWriteMedian": 2,
+      "restore": 377,
+      "restoreStorage": [
+        [
+          "readonly",
+          109
+        ]
+      ],
+      "importingLongTasks": [
+        185,
+        68,
+        113,
+        84,
+        58,
+        162,
+        91,
+        71,
+        67,
+        91,
+        186,
+        114
+      ],
+      "interactionLongTasks": []
+    }
+  ]
+}

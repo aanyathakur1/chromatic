@@ -72,9 +72,9 @@ export function CollectionWorkspace() {
   const candidatePending = candidates.photos.find(({ result }) => !result);
   const { saveAnalysis: saveReference } = reference;
   const { saveAnalysis: saveCandidate } = candidates;
-  const save = useCallback((result: AnalysisResponse) => {
-    saveReference(result);
-    saveCandidate(result);
+  const save = useCallback((result: AnalysisResponse, pixels?: Photo["pixels"]) => {
+    saveReference(result, pixels);
+    saveCandidate(result, pixels);
   }, [saveReference, saveCandidate]);
   useAnalysis(pending ?? candidatePending, save);
   const profile = useMemo(() => collectionProfile(photos.flatMap(({ result }) =>
@@ -337,7 +337,6 @@ export function CollectionWorkspace() {
                   </a>
                 </div>
               )}
-              {photos.length > 0 && <ContactSheet photos={photos} compactPhotos={compactPhotos} removePhoto={removePhoto} />}
               <details className="sample-studies" open={photos.length === 0 || undefined}>
                 <summary>Sample collections</summary>
                 <div className="sample-options">
@@ -358,6 +357,7 @@ export function CollectionWorkspace() {
               </div>}
               {sampleLoading && <p role="status">Preparing {sampleLoading}…</p>}
               {sampleError && <p role="alert">{sampleError}</p>}
+              {photos.length > 0 && <ContactSheet photos={photos} compactPhotos={compactPhotos} removePhoto={removePhoto} />}
             </section>
             <div hidden={activeSection !== "#analysis"}>
               <AnalysisWorkspace photos={photos} name={collectionName} setName={setCollectionName} enabled={enabled} pending={Boolean(pending)}

@@ -7,6 +7,24 @@ try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.addInitScript(() => {
       window.measure = { jobs: [], storage: [], long: [], decode: [] };
+      window.addEventListener("click", ({ target }) => {
+        if (target.closest("button")?.textContent !== "Optimize arrangement") return;
+        const start = performance.now();
+        const measure = window.measure.proposal = { start };
+        const decodeCount = window.measure.decode.length;
+        const observer = new MutationObserver(() => {
+          if (!Array.from(document.querySelectorAll("button")).some((button) =>
+            button.textContent === "Accept arrangement")) return;
+          observer.disconnect();
+          measure.commit = performance.now() - start;
+          measure.previewImages = document.querySelectorAll(".compose-pair img").length;
+          measure.completeImages = Array.from(document.querySelectorAll(".compose-pair img"))
+            .filter((image) => image.complete && image.naturalWidth > 0).length;
+          measure.explicitDecodes = window.measure.decode.length - decodeCount;
+          requestAnimationFrame(() => requestAnimationFrame(() => { measure.secondFrame = performance.now() - start; }));
+        });
+        observer.observe(document.querySelector("#compose"), { subtree: true, childList: true, characterData: true });
+      }, { capture: true });
       new PerformanceObserver((list) => window.measure.long.push(...list.getEntries().map(({ duration }) => duration))).observe({ type: "longtask", buffered: true });
       const decode = HTMLImageElement.prototype.decode;
       HTMLImageElement.prototype.decode = async function () {
@@ -18,14 +36,36 @@ try {
       IDBDatabase.prototype.transaction = function (...args) {
         const start = performance.now();
         const transaction = tx.apply(this, args);
-        transaction.addEventListener("complete", () => window.measure.storage.push([args[1] ?? "readonly", performance.now() - start]));
+        transaction.addEventListener("complete", () => window.measure.storage.push([args[1] ?? "readonly", performance.now() - start, start]));
         return transaction;
+      };
+      const created = new WeakMap();
+      window.Worker = class extends Worker {
+        constructor(...args) {
+          super(...args);
+          created.set(this, performance.now());
+        }
       };
       const send = Worker.prototype.postMessage;
       Worker.prototype.postMessage = function (...args) {
         const start = performance.now();
-        this.addEventListener("message", () => window.measure.jobs.push([args[0]?.analyses ? "compose" : "analysis", performance.now() - start]), { once: true });
-        return send.apply(this, args);
+        const isCompose = Boolean(args[0]?.analyses);
+        const proposal = isCompose && window.measure.proposal;
+        if (proposal) {
+          proposal.dispatch = start - proposal.start;
+          proposal.workerAgeAtDispatch = start - created.get(this);
+        }
+        this.addEventListener("message", ({ data }) => {
+          const elapsed = performance.now() - start;
+          window.measure.jobs.push([isCompose ? "compose" : "analysis", elapsed]);
+          if (proposal) {
+            proposal.workerResult = performance.now() - proposal.start;
+            proposal.workerRuntime = data.result?.runtimeMs;
+          }
+        }, { once: true, capture: true });
+        const result = send.apply(this, args);
+        if (proposal) proposal.postMessage = performance.now() - start;
+        return result;
       };
     });
     await page.goto(base + "/studio/");
@@ -99,6 +139,7 @@ try {
     });
     const optimizer = await page.getByText(/swaps tried/).textContent();
     await ready();
+    await page.waitForFunction(() => window.measure.proposal?.secondFrame != null);
     const interaction = await page.evaluate(() => window.measure);
     const restoreStart = Date.now();
     await page.reload();
@@ -109,6 +150,9 @@ try {
     const writes = (data) => data.storage.filter(([mode]) => mode === "readwrite").map(([,ms]) => ms);
     console.log(JSON.stringify({ size, upload, analysis, candidateUploadAnalysis, decodeMedian: med(stage.decode),
       analysisRoundTripMedian: med(stage.jobs.filter(([kind]) => kind === "analysis").map(([, ms]) => ms)),
+      proposal: interaction.proposal,
+      proposalWrites: interaction.storage.filter(([mode, , start]) => mode === "readwrite" && start >= interaction.proposal.start &&
+        start < interaction.proposal.start + interaction.proposal.commit).length,
       navigation: navigation.map(Math.round), weightsMedian: med(weights), move: Math.round(move), optimization, optimizer,
       composeRoundTrip: Math.round(interaction.jobs.find(([kind]) => kind === "compose")[1]),
       importingWrites: writes(stage).length, importingWriteMedian: med(writes(stage)),

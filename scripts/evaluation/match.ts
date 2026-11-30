@@ -16,11 +16,11 @@ const effects: [string, string, number][] = [
   ["reverse raster", "reverse", 0],
 ];
 
-export function match(samples: Sample[]) {
+export function match(samples: Sample[], analyze = analyzePixels) {
   const transformations = samples.flatMap(({ id, pixels, analysis }) => {
     const reference = collectionProfile([analysis])!;
     const controls = effects.map(([label, effect, value]) => ({
-      candidate: label, analysis: analyzePixels(transform(pixels, effect, value)),
+      candidate: label, analysis: analyze(transform(pixels, effect, value)),
     }));
     const unrelated = samples.filter((sample) => sample.id !== id).map((sample) => ({
       candidate: sample.id, components: compareProfile(sample.analysis, reference), analysis: sample.analysis,
@@ -38,7 +38,7 @@ export function match(samples: Sample[]) {
     id, references: [analysis], candidates: [
       ...samples.filter((sample) => sample.id !== id).map((sample) => ({ id: sample.id, analysis: sample.analysis })),
       ...effects.filter(([label]) => !["identical", "reverse raster"].includes(label))
-        .map(([label, effect, value]) => ({ id: label, analysis: analyzePixels(transform(pixels, effect, value)) })),
+        .map(([label, effect, value]) => ({ id: label, analysis: analyze(transform(pixels, effect, value)) })),
     ],
   }));
   const groups = [...new Set(samples.map(({ id }) => id.split("/")[0]))];

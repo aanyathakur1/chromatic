@@ -29,7 +29,7 @@ function Methodology() {
       </details>
       <details>
         <summary>Palette clustering and collection weighting</summary>
-        <p>Seeded, weighted K-means++ groups up to 2,048 representative pixels by Euclidean Lab distance. Lloyd iterations update each of up to five centers to its weighted mean. Each swatch’s share is its fraction of sampled weight. Display colors are converted back to sRGB, clipped and rounded to bytes.</p>
+        <p>Visible samples of the same sRGB color are combined by alpha weight and sorted by RGB. Above 2,048 distinct colors, the palette uses representative colors from equal portions of cumulative alpha weight. Seeded, weighted K-means++ groups those colors by Euclidean Lab distance. Lloyd iterations update each of up to five centers to its weighted mean. Each swatch’s share is its fraction of sampled weight. Display colors are converted back to sRGB, clipped and rounded to bytes.</p>
         <p>The collection palette clusters the per-photo centers again. Each photograph contributes the same total weight, divided among its centers by coverage. Metric means and population standard deviations also weight each photograph equally. A single photograph has zero between-photo deviation. Small color regions can be missed, and the scatter omits L*, so points with different lightness can overlap.</p>
       </details>
     </section>
