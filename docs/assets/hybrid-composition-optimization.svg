@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 521" role="img" aria-labelledby="title detail">
+<title id="title">Hybrid composition optimization</title><desc id="detail">The starting order, locks, and selected objective feed two independent searches. Studio displays the best result including the original order.</desc>
+<rect width="760" height="521" fill="#edede7"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#575751"/></marker></defs>
+<g font-family="Helvetica,Arial,sans-serif">
+<path d="M28 26h30" stroke="#a14825" stroke-width="4"/>
+<text x="70" y="30" font-size="15" font-weight="700" letter-spacing="2" fill="#2445c6">CHROMATIC</text>
+<text x="28" y="72" font-size="32" font-weight="700" fill="#171717">Hybrid composition optimization</text>
+<path d="M380 189v10H193v7" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M380 199h187v7" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M193 295v22h117v16" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M567 295v22H450v16" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M380 401v25" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<rect x="195" y="104" width="370" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M195 104h370" stroke="#2445c6" stroke-width="2.5"/>
+<text x="208" y="131" font-size="19" font-weight="700" fill="#171717">Current grid and active objective</text>
+<text x="208" y="154" font-size="16" fill="#3f3f38">Photo profiles, fixed slots and mode</text>
+<text x="208" y="175" font-size="16" fill="#3f3f38">Transitions, balance and clustering</text>
+<rect x="28" y="210" width="330" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M28 210h330" stroke="#2445c6" stroke-width="2.5"/>
+<text x="41" y="237" font-size="19" font-weight="700" fill="#171717">Greedy swaps</text>
+<text x="41" y="260" font-size="16" fill="#3f3f38">Scan all unlocked pairs</text>
+<text x="41" y="281" font-size="16" fill="#3f3f38">Apply the best improving swap</text>
+<rect x="402" y="210" width="330" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M402 210h330" stroke="#2445c6" stroke-width="2.5"/>
+<text x="415" y="237" font-size="19" font-weight="700" fill="#171717">Simulated annealing</text>
+<text x="415" y="260" font-size="16" fill="#3f3f38">Seeded search from the original order</text>
+<text x="415" y="281" font-size="16" fill="#3f3f38">Up to 5,000 unlocked swaps</text>
+<rect x="195" y="337" width="370" height="63" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M195 337h370" stroke="#a14825" stroke-width="2.5"/>
+<text x="208" y="364" font-size="19" font-weight="700" fill="#171717">Retain the highest score</text>
+<text x="208" y="387" font-size="16" fill="#3f3f38">Original order, greedy or annealing</text>
+<rect x="195" y="430" width="370" height="63" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M195 430h370" stroke="#2445c6" stroke-width="2.5"/>
+<text x="208" y="457" font-size="19" font-weight="700" fill="#171717">Review in Compose</text>
+<text x="208" y="480" font-size="16" fill="#3f3f38">Compare original and proposed layouts</text>
+</g>
+</svg>

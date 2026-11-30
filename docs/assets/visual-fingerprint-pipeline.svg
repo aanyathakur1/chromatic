@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 540" role="img" aria-labelledby="title detail">
+<title id="title">Visual Fingerprint generation</title><desc id="detail">Canonical profiles determine particle quotas and local Lab geometry. Seeded placement and oblique projection create the rendered artwork and exports.</desc>
+<rect width="760" height="540" fill="#edede7"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#575751"/></marker></defs>
+<g font-family="Helvetica,Arial,sans-serif">
+<path d="M28 26h30" stroke="#a14825" stroke-width="4"/>
+<text x="70" y="30" font-size="15" font-weight="700" letter-spacing="2" fill="#2445c6">CHROMATIC</text>
+<text x="28" y="72" font-size="32" font-weight="700" fill="#171717">Visual Fingerprint generation</text>
+<path d="M193 191v32" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M358 149h40" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M567 191v32" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M193 312v19h88v16" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M567 312v19h-88v16" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M380 415v30" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<rect x="28" y="106" width="330" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M28 106h330" stroke="#2445c6" stroke-width="2.5"/>
+<text x="41" y="133" font-size="19" font-weight="700" fill="#171717">Collection palette</text>
+<text x="41" y="156" font-size="16" fill="#3f3f38">Canonically sort photo profiles</text>
+<text x="41" y="177" font-size="16" fill="#3f3f38">Recluster with equal photo mass</text>
+<rect x="402" y="106" width="330" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M402 106h330" stroke="#2445c6" stroke-width="2.5"/>
+<text x="415" y="133" font-size="19" font-weight="700" fill="#171717">Per-photo swatches</text>
+<text x="415" y="156" font-size="16" fill="#3f3f38">Assign by nearest ΔE76</text>
+<text x="415" y="177" font-size="16" fill="#3f3f38">Weight local sources by coverage</text>
+<rect x="28" y="227" width="330" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M28 227h330" stroke="#2445c6" stroke-width="2.5"/>
+<text x="41" y="254" font-size="19" font-weight="700" fill="#171717">Color and counts</text>
+<text x="41" y="277" font-size="16" fill="#3f3f38">24,000 particles by coverage</text>
+<text x="41" y="298" font-size="16" fill="#3f3f38">Largest-remainder allocation</text>
+<rect x="402" y="227" width="330" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M402 227h330" stroke="#2445c6" stroke-width="2.5"/>
+<text x="415" y="254" font-size="19" font-weight="700" fill="#171717">Lab particle volumes</text>
+<text x="415" y="277" font-size="16" fill="#3f3f38">Regularized local second moments</text>
+<text x="415" y="298" font-size="16" fill="#3f3f38">Seeded volume and shell samples</text>
+<rect x="208" y="351" width="344" height="63" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M208 351h344" stroke="#2445c6" stroke-width="2.5"/>
+<text x="221" y="378" font-size="19" font-weight="700" fill="#171717">Project and render</text>
+<text x="221" y="401" font-size="16" fill="#3f3f38">Oblique camera and Canvas marks</text>
+<rect x="208" y="449" width="344" height="63" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M208 449h344" stroke="#a14825" stroke-width="2.5"/>
+<text x="221" y="476" font-size="19" font-weight="700" fill="#171717">Preview and PNG exports</text>
+<text x="221" y="499" font-size="16" fill="#3f3f38">Artwork plate and editorial poster</text>
+</g>
+</svg>

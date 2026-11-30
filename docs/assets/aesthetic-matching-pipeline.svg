@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 511" role="img" aria-labelledby="title detail">
+<title id="title">Aesthetic matching</title><desc id="detail">Candidate and reference profiles feed two palette comparisons and four scalar comparisons. Normalized user weights combine the six component scores and rank candidates.</desc>
+<rect width="760" height="511" fill="#edede7"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#575751"/></marker></defs>
+<g font-family="Helvetica,Arial,sans-serif">
+<path d="M28 26h30" stroke="#a14825" stroke-width="4"/>
+<text x="70" y="30" font-size="15" font-weight="700" letter-spacing="2" fill="#2445c6">CHROMATIC</text>
+<text x="28" y="72" font-size="32" font-weight="700" fill="#171717">Aesthetic matching</text>
+<path d="M193 168v34" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M567 168v34" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M193 181h374" fill="none" stroke="#575751" stroke-width="1.7"/>
+<path d="M193 291v16h87v13" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M567 291v16h-87v13" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<path d="M380 388v28" fill="none" stroke="#575751" stroke-width="1.7" marker-end="url(#arrow)"/>
+<rect x="28" y="104" width="330" height="63" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M28 104h330" stroke="#2445c6" stroke-width="2.5"/>
+<text x="41" y="131" font-size="19" font-weight="700" fill="#171717">Candidate profile</text>
+<text x="41" y="154" font-size="16" fill="#3f3f38">Palette shares and four scalar metrics</text>
+<rect x="402" y="104" width="330" height="63" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M402 104h330" stroke="#2445c6" stroke-width="2.5"/>
+<text x="415" y="131" font-size="19" font-weight="700" fill="#171717">Reference profile</text>
+<text x="415" y="154" font-size="16" fill="#3f3f38">Collection palette, means and SDs</text>
+<rect x="28" y="206" width="330" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M28 206h330" stroke="#2445c6" stroke-width="2.5"/>
+<text x="41" y="233" font-size="19" font-weight="700" fill="#171717">Palette distances</text>
+<text x="41" y="256" font-size="16" fill="#3f3f38">Symmetric nearest colors</text>
+<text x="41" y="277" font-size="16" fill="#3f3f38">Transport over 13 Lab directions</text>
+<rect x="402" y="206" width="330" height="84" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M402 206h330" stroke="#2445c6" stroke-width="2.5"/>
+<text x="415" y="233" font-size="19" font-weight="700" fill="#171717">Scalar distances</text>
+<text x="415" y="256" font-size="16" fill="#3f3f38">Absolute differences from means</text>
+<text x="415" y="277" font-size="16" fill="#3f3f38">Scale by floors or twice the SD</text>
+<rect x="208" y="324" width="344" height="63" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M208 324h344" stroke="#2445c6" stroke-width="2.5"/>
+<text x="221" y="351" font-size="19" font-weight="700" fill="#171717">Six scores on a 0–100 scale</text>
+<text x="221" y="374" font-size="16" fill="#3f3f38">Clip each scaled distance</text>
+<rect x="208" y="420" width="344" height="63" fill="#f8f7f1" stroke="#aaa99e"/>
+<path d="M208 420h344" stroke="#a14825" stroke-width="2.5"/>
+<text x="221" y="447" font-size="19" font-weight="700" fill="#171717">Weighted ranking</text>
+<text x="221" y="470" font-size="16" fill="#3f3f38">Apply normalized preset or custom weights</text>
+</g>
+</svg>
